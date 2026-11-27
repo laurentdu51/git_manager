@@ -13,6 +13,32 @@ def _ensure_ssh_dir():
     SSH_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
 
 
+def _ensure_known_hosts(host: str) -> bool:
+    """Ajoute l'empreinte de l'hôte à known_hosts si elle n'y est pas déjà."""
+    _ensure_ssh_dir()
+    known_hosts = SSH_DIR / 'known_hosts'
+    try:
+        check = subprocess.run(
+            ['ssh-keygen', '-F', host, '-f', str(known_hosts)],
+            capture_output=True, text=True,
+        )
+        if check.returncode == 0 and check.stdout.strip():
+            return True
+        scan = subprocess.run(
+            ['ssh-keyscan', '-H', host], capture_output=True, text=True, timeout=15
+        )
+        if scan.returncode != 0 or not scan.stdout.strip():
+            logger.warning(f"Impossible de récupérer la clé hôte de {host}")
+            return False
+        with open(known_hosts, 'a') as f:
+            f.write(scan.stdout)
+        known_hosts.chmod(0o600)
+        return True
+    except Exception as e:
+        logger.warning(f"Échec de la vérification de l'hôte {host} : {e}")
+        return False
+
+
 def _key_path(name: str) -> Path:
     return SSH_DIR / name
 
@@ -140,11 +166,12 @@ def test_connection_with_key(key_path: str, host: str = 'github.com') -> dict:
     kp = Path(key_path)
     if not kp.exists():
         return {'success': False, 'output': f'Clé introuvable : {kp}'}
+    if not _ensure_known_hosts(host):
+        return {'success': False, 'output': f'Empreinte de {host} indisponible', 'host': host}
     try:
-        subprocess.run(['ssh-keyscan', '-H', host], capture_output=True, text=True, timeout=10)
         r = subprocess.run(
             ['ssh', '-T', '-i', str(kp),
-             '-o', 'StrictHostKeyChecking=no',
+             '-o', 'StrictHostKeyChecking=yes',
              '-o', 'IdentitiesOnly=yes',
              f'git@{host}'],
             capture_output=True, text=True, timeout=15
@@ -188,6 +215,8 @@ def _rebuild_ssh_config():
     keys = list_all_keys()
     if not keys:
         return
+    for host in ('github.com', 'gitlab.com'):
+        _ensure_known_hosts(host)
     lines = []
     # Entrées generiques github/gitlab avec la première clé disponible
     default_key = keys[0]['key_path']
@@ -196,14 +225,14 @@ def _rebuild_ssh_config():
   User git
   IdentityFile {default_key}
   IdentitiesOnly yes
-  StrictHostKeyChecking no
+  StrictHostKeyChecking yes
 
 Host gitlab.com
   HostName gitlab.com
   User git
   IdentityFile {default_key}
   IdentitiesOnly yes
-  StrictHostKeyChecking no
+  StrictHostKeyChecking yes
 """)
     config_path = SSH_DIR / 'config'
     config_path.write_text('\n'.join(lines))

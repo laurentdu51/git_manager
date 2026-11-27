@@ -1,6 +1,8 @@
 import os
+import subprocess
 import tempfile
 import shutil
+from unittest.mock import patch
 from django.test import TestCase
 from git_manager.services import GitService
 
@@ -96,6 +98,76 @@ class TestGitService(TestCase):
     def test_nonexistent_path_raises_error(self):
         with self.assertRaises(FileNotFoundError):
             GitService('/nonexistent/path')
+
+
+class TestAheadBehind(TestCase):
+    """Vérifie le calcul ahead/behind avec de vrais dépôts Git locaux."""
+
+    @staticmethod
+    def _git(args, cwd):
+        return subprocess.run(
+            ['git', *args], cwd=cwd, check=True, capture_output=True, text=True
+        )
+
+    def _commit(self, repo, message):
+        with open(os.path.join(repo, f'{message}.txt'), 'w') as f:
+            f.write(message)
+        self._git(['add', '.'], cwd=repo)
+        self._git(['commit', '-q', '-m', message], cwd=repo)
+
+    def setUp(self):
+        self.temp_dir = tempfile.mkdtemp()
+        self.upstream = os.path.join(self.temp_dir, 'upstream.git')
+        self.local = os.path.join(self.temp_dir, 'local')
+        self.other = os.path.join(self.temp_dir, 'other')
+
+        self._git(['init', '-q', '--bare', '-b', 'main', self.upstream],
+                  cwd=self.temp_dir)
+        os.makedirs(self.local)
+        self._git(['init', '-q', '-b', 'main'], cwd=self.local)
+        self._git(['config', 'user.email', 'test@test.com'], cwd=self.local)
+        self._git(['config', 'user.name', 'Test'], cwd=self.local)
+        self._commit(self.local, 'initial')
+        self._git(['remote', 'add', 'origin', self.upstream], cwd=self.local)
+        self._git(['push', '-q', '-u', 'origin', 'main'], cwd=self.local)
+
+        self._git(['clone', '-q', self.upstream, self.other], cwd=self.temp_dir)
+        self._git(['config', 'user.email', 'test@test.com'], cwd=self.other)
+        self._git(['config', 'user.name', 'Test'], cwd=self.other)
+
+    def tearDown(self):
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def _status(self):
+        result = GitService(self.local).get_ahead_behind('origin', 'main')
+        self.assertTrue(result['success'], result.get('stderr', ''))
+        return result['ahead'], result['behind'], result['status']
+
+    def test_synced(self):
+        self.assertEqual(self._status(), (0, 0, 'ok'))
+
+    def test_ahead_only(self):
+        self._commit(self.local, 'local')
+        self.assertEqual(self._status(), (1, 0, 'ahead'))
+
+    def test_behind_only(self):
+        self._commit(self.other, 'upstream')
+        self._git(['push', '-q', 'origin', 'main'], cwd=self.other)
+        self.assertEqual(self._status(), (0, 1, 'behind'))
+
+    def test_diverged(self):
+        self._commit(self.local, 'local')
+        self._commit(self.other, 'upstream')
+        self._git(['push', '-q', 'origin', 'main'], cwd=self.other)
+        self.assertEqual(self._status(), (1, 1, 'diverged'))
+
+    def test_fetch_can_be_skipped_when_already_done(self):
+        svc = GitService(self.local)
+        with patch.object(svc, 'fetch') as mock_fetch:
+            result = svc.get_ahead_behind('origin', 'main', fetch=False)
+        mock_fetch.assert_not_called()
+        self.assertTrue(result['success'])
+        self.assertEqual(result['status'], 'ok')
 
 
 class TestInitRepo(TestCase):

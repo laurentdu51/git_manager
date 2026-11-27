@@ -1,14 +1,17 @@
 import os
 from unittest.mock import patch, MagicMock
-from django.test import TestCase, Client
+from django.core.cache import cache
+from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from django.contrib.auth.models import User
-from git_manager.models import SshKey, GitRepo, GitRemote, PushLog
+from git_manager.models import SshKey, GitRepo, GitRemote, PushLog, RemoteMonitor
 
 
 class TestDashboardView(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
         self.repo = GitRepo.objects.create(name='test-repo', path='/tmp/test-repo')
 
     @patch('git_manager.views.GitService')
@@ -30,6 +33,8 @@ class TestDashboardView(TestCase):
 class TestReposViews(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
         self.repo = GitRepo.objects.create(name='test-repo', path='/tmp/test-repo')
 
     @patch('git_manager.views.GitService')
@@ -51,6 +56,55 @@ class TestReposViews(TestCase):
         response = self.client.get(reverse('git_manager:repo_detail', args=[self.repo.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'git_manager/repo_detail.html')
+
+    @patch('git_manager.views.GitService')
+    def test_repo_detail_shows_remote_monitor(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.is_git_repo.return_value = True
+        mock_git.return_value = mock_svc
+        remote = GitRemote.objects.create(
+            repo=self.repo, name='origin', url='https://example.com/repo.git'
+        )
+        RemoteMonitor.objects.create(
+            remote=remote, status='ahead', commits_ahead=2, commits_behind=1
+        )
+
+        response = self.client.get(reverse('git_manager:repo_detail', args=[self.repo.pk]))
+
+        self.assertContains(response, 'En avance')
+        self.assertContains(response, '↑2 ↓1')
+
+    @patch('git_manager.views.GitService')
+    def test_repo_detail_log_counter_uses_total(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.is_git_repo.return_value = True
+        mock_git.return_value = mock_svc
+        for i in range(21):
+            PushLog.objects.create(
+                repo=self.repo, remote_name='origin', branch='main',
+                action='fetch', status='success',
+            )
+
+        response = self.client.get(reverse('git_manager:repo_detail', args=[self.repo.pk]))
+
+        self.assertContains(response, '20 dernières sur 21')
+        self.assertEqual(len(response.context['push_logs']), 20)
+
+    @patch('git_manager.views.GitService')
+    def test_repo_detail_does_not_inject_remote_name_in_js(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.is_git_repo.return_value = True
+        mock_git.return_value = mock_svc
+        GitRemote.objects.create(
+            repo=self.repo, name="origin');alert(1);//",
+            url='https://example.com/repo.git',
+        )
+
+        response = self.client.get(reverse('git_manager:repo_detail', args=[self.repo.pk]))
+
+        self.assertNotContains(response, 'onclick="testRemote(')
+        self.assertContains(response, 'data-remote-action="test"')
+        self.assertContains(response, "data-name=\"origin&#x27;);alert(1);//\"")
 
     def test_repo_detail_404(self):
         response = self.client.get(reverse('git_manager:repo_detail', args=[999]))
@@ -98,6 +152,8 @@ class TestReposViews(TestCase):
 class TestCreateRepoView(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
         self.url = reverse('git_manager:create_repo')
 
     @patch('git_manager.services.init_repo')
@@ -153,6 +209,8 @@ class TestCreateRepoView(TestCase):
 class TestCloneRepoView(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
         self.url = reverse('git_manager:clone_repo')
 
     @patch('git_manager.services.clone_repo')
@@ -229,6 +287,8 @@ class TestCloneRepoView(TestCase):
 class TestRemotesViews(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
         self.repo = GitRepo.objects.create(name='test-repo', path='/tmp/test-repo')
         self.remote = GitRemote.objects.create(
             repo=self.repo, name='origin', url='https://github.com/user/repo.git'
@@ -272,7 +332,7 @@ class TestRemotesViews(TestCase):
         mock_ssh.test_connection_for_remote.return_value = {
             'success': True, 'output': 'OK'
         }
-        response = self.client.get(
+        response = self.client.post(
             reverse('git_manager:test_remote', args=[self.remote.pk])
         )
         self.assertEqual(response.status_code, 200)
@@ -287,7 +347,7 @@ class TestRemotesViews(TestCase):
         }
         mock_git.return_value = mock_svc
 
-        response = self.client.get(
+        response = self.client.post(
             reverse('git_manager:fetch_remote', args=[self.remote.pk])
         )
         self.assertEqual(response.status_code, 200)
@@ -301,7 +361,7 @@ class TestRemotesViews(TestCase):
         }
         mock_git.return_value = mock_svc
 
-        response = self.client.get(
+        response = self.client.post(
             reverse('git_manager:pull_remote', args=[self.remote.pk])
         )
         self.assertEqual(response.status_code, 200)
@@ -326,10 +386,40 @@ class TestRemotesViews(TestCase):
             PushLog.objects.filter(remote=self.remote, status='success').exists()
         )
 
+    @patch('git_manager.views.GitService')
+    def test_push_now_rejects_external_next(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.get_last_commit.return_value = {'full_hash': 'abc', 'message': 'test'}
+        mock_svc.push.return_value = {'success': True, 'stdout': '', 'stderr': ''}
+        mock_git.return_value = mock_svc
+
+        response = self.client.post(reverse('git_manager:push_now'), {
+            'remote_id': self.remote.pk, 'next': '//evil.example/pwn',
+        })
+        self.assertRedirects(
+            response,
+            reverse('git_manager:repo_detail', args=[self.repo.pk]),
+            fetch_redirect_response=False,
+        )
+
+    @patch('git_manager.views.GitService')
+    def test_push_now_allows_local_next(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.get_last_commit.return_value = {'full_hash': 'abc', 'message': 'test'}
+        mock_svc.push.return_value = {'success': True, 'stdout': '', 'stderr': ''}
+        mock_git.return_value = mock_svc
+
+        response = self.client.post(reverse('git_manager:push_now'), {
+            'remote_id': self.remote.pk, 'next': '/repos/',
+        })
+        self.assertRedirects(response, '/repos/', fetch_redirect_response=False)
+
 
 class TestLogsViews(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
         self.repo = GitRepo.objects.create(name='test-repo', path='/tmp/test-repo')
         self.remote = GitRemote.objects.create(
             repo=self.repo, name='origin', url='https://github.com/user/repo.git'
@@ -367,6 +457,8 @@ class TestLogsViews(TestCase):
 class TestSSHViews(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
 
     @patch('git_manager.ssh_views.ssh_service')
     def test_ssh_view(self, mock_ssh):
@@ -465,6 +557,9 @@ class TestSSHViews(TestCase):
 class TestAPIDashboard(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
+        cache.clear()
 
     @patch('git_manager.views.GitService')
     def test_api_status(self, mock_git):
@@ -506,20 +601,27 @@ class TestMonitoringViews(TestCase):
     def setUp(self):
         self.client = Client()
         self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
         self.repo = GitRepo.objects.create(name='test-repo', path='/tmp/test-repo')
 
     @patch('git_manager.views.GitService')
     def test_check_remotes_requires_login(self, mock_git):
+        self.client.logout()
         response = self.client.get(reverse('git_manager:check_remotes'))
         self.assertEqual(response.status_code, 302)
 
     @patch('git_manager.views.GitService')
     def test_check_remotes_authenticated(self, mock_git):
         self.client.login(username='test', password='test123')
-        response = self.client.get(reverse('git_manager:check_remotes'))
+        response = self.client.post(reverse('git_manager:check_remotes'))
         self.assertEqual(response.status_code, 200)
 
+    def test_check_remotes_rejects_get(self):
+        response = self.client.get(reverse('git_manager:check_remotes'))
+        self.assertEqual(response.status_code, 405)
+
     def test_monitors_requires_login(self):
+        self.client.logout()
         response = self.client.get(reverse('git_manager:monitors'))
         self.assertEqual(response.status_code, 302)
 
@@ -530,9 +632,18 @@ class TestMonitoringViews(TestCase):
         self.assertTemplateUsed(response, 'git_manager/monitors.html')
 
 
+@override_settings(CACHES={
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'rate-limit-tests',
+    }
+})
 class TestRateLimit(TestCase):
     def setUp(self):
         self.client = Client()
+        self.user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(self.user)
+        cache.clear()
         GitRepo.objects.create(name='test', path='/tmp/test', is_active=True)
 
     @patch('git_manager.views.GitService')
@@ -548,3 +659,107 @@ class TestRateLimit(TestCase):
 
         response = self.client.get(url)
         self.assertEqual(response.status_code, 429)
+
+    @patch('git_manager.views.GitService')
+    def test_spoofed_x_forwarded_for_cannot_bypass_limit(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.get_current_branch.return_value = 'main'
+        mock_svc.get_last_commit.return_value = {'full_hash': 'abc', 'message': 'test'}
+        mock_git.return_value = mock_svc
+
+        url = reverse('git_manager:api_status')
+        for i in range(35):
+            self.client.get(url, HTTP_X_FORWARDED_FOR=f'9.9.9.{i % 250 + 1}')
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 429)
+
+
+class TestGlobalAuthentication(TestCase):
+    """L'interface et l'API exigent une authentification, sauf healthcheck."""
+
+    def setUp(self):
+        cache.clear()
+        self.anonymous = Client()
+        self.repo = GitRepo.objects.create(name='test-repo', path='/tmp/test-repo')
+
+    def test_anonymous_dashboard_redirects_to_login(self):
+        response = self.anonymous.get(reverse('git_manager:dashboard'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/admin/login/', response['Location'])
+        self.assertIn('next=', response['Location'])
+
+    def test_anonymous_cannot_delete_repo(self):
+        response = self.anonymous.post(
+            reverse('git_manager:delete_repo', args=[self.repo.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(GitRepo.objects.filter(pk=self.repo.pk).exists())
+
+    def test_anonymous_cannot_manage_ssh_keys(self):
+        response = self.anonymous.post(reverse('git_manager:ssh_generate'), {'name': 'key'})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(SshKey.objects.exists())
+
+    def test_healthcheck_is_public(self):
+        response = self.anonymous.get(reverse('git_manager:api_health'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'status': 'ok'})
+
+    def test_admin_login_is_public(self):
+        response = self.anonymous.get('/admin/login/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_api_requires_auth_without_token(self):
+        response = self.anonymous.get(reverse('git_manager:api_repos_ids'))
+        self.assertEqual(response.status_code, 302)
+
+    @override_settings(API_TOKEN='secret-token')
+    def test_api_accepts_bearer_token(self):
+        response = self.anonymous.get(
+            reverse('git_manager:api_repos_ids'),
+            HTTP_AUTHORIZATION='Bearer secret-token',
+        )
+        self.assertEqual(response.status_code, 200)
+
+    @override_settings(API_TOKEN='secret-token')
+    def test_api_rejects_invalid_bearer_token(self):
+        response = self.anonymous.get(
+            reverse('git_manager:api_repos_ids'),
+            HTTP_AUTHORIZATION='Bearer wrong-token',
+        )
+        self.assertEqual(response.status_code, 401)
+
+    @override_settings(API_TOKEN='secret-token')
+    def test_api_accepts_session_without_bearer_token(self):
+        user = User.objects.create_user(username='api-user', password='pass')
+        client = Client()
+        client.force_login(user)
+        response = client.get(reverse('git_manager:api_repos_ids'))
+        self.assertEqual(response.status_code, 200)
+
+
+class TestPostOnlyEndpoints(TestCase):
+    """Les actions sur les remotes ne doivent pas être déclenchables en GET."""
+
+    def setUp(self):
+        self.client = Client()
+        user = User.objects.create_user(username='test', password='test123')
+        self.client.force_login(user)
+        self.repo = GitRepo.objects.create(name='test-repo', path='/tmp/test-repo')
+        self.remote = GitRemote.objects.create(
+            repo=self.repo, name='origin', url='https://github.com/user/repo.git'
+        )
+
+    def test_test_remote_rejects_get(self):
+        response = self.client.get(reverse('git_manager:test_remote', args=[self.remote.pk]))
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(PushLog.objects.exists())
+
+    def test_fetch_remote_rejects_get(self):
+        response = self.client.get(reverse('git_manager:fetch_remote', args=[self.remote.pk]))
+        self.assertEqual(response.status_code, 405)
+
+    def test_pull_remote_rejects_get(self):
+        response = self.client.get(reverse('git_manager:pull_remote', args=[self.remote.pk]))
+        self.assertEqual(response.status_code, 405)

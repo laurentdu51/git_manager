@@ -130,3 +130,98 @@ function escapeJs(s) {
         if (pk) loadTree(pk, '.');
     }
 })();
+
+// ── Remote actions (détail d'un dépôt) ────────────────────────────
+
+function getCookie(name) {
+    var match = document.cookie.match(new RegExp('(^|; )' + name + '=([^;]+)'));
+    return match ? decodeURIComponent(match[2]) : '';
+}
+
+function showToast(message, type) {
+    var box = document.getElementById('toasts');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'toasts';
+        box.className = 'toasts';
+        document.body.appendChild(box);
+    }
+    var toast = document.createElement('div');
+    toast.className = 'toast ' + (type === 'error' ? 'toast-error' : 'toast-success');
+    toast.textContent = message;
+    box.appendChild(toast);
+    setTimeout(function() { toast.remove(); }, 4500);
+}
+
+function reloadWithToast(message, type) {
+    try {
+        sessionStorage.setItem('gitManagerToast',
+            JSON.stringify({message: message, type: type}));
+    } catch (e) { /* stockage indisponible */ }
+    location.reload();
+}
+
+function showRemoteResult(pk, success, message) {
+    var details = document.getElementById('tr-' + pk);
+    var output = document.getElementById('to-' + pk);
+    if (!details || !output) return;
+    details.style.display = 'block';
+    output.style.color = success ? 'var(--accent)' : 'var(--danger)';
+    output.textContent = (success ? '✅ ' : '❌ ') + message;
+}
+
+async function postRemoteAction(button) {
+    var action = button.dataset.remoteAction;
+    var pk = button.dataset.pk;
+    var name = button.dataset.name;
+    var label = button.dataset.label || button.textContent;
+    button.disabled = true;
+    button.textContent = '⏳';
+    try {
+        var response = await fetch('/remotes/' + pk + '/' + action + '/', {
+            method: 'POST',
+            headers: {'X-CSRFToken': getCookie('csrftoken')}
+        });
+        var data = await response.json().catch(function() { return {}; });
+        if (!response.ok) {
+            if (response.status === 401 || response.status === 403) {
+                throw new Error('Session expirée, reconnectez-vous');
+            }
+            throw new Error(data.error || data.output || 'HTTP ' + response.status);
+        }
+        if (data.success === false) {
+            throw new Error(data.error || data.output || 'Échec de l’action');
+        }
+        if (action === 'test') {
+            showRemoteResult(pk, true, data.output || 'Connexion OK');
+            showToast('✅ Connexion ' + name + ' OK', 'success');
+        } else {
+            var verb = action === 'fetch' ? 'Fetch' : 'Pull';
+            reloadWithToast('✅ ' + verb + ' ' + name + ' réussi', 'success');
+            return;
+        }
+    } catch (error) {
+        var message = error.message || 'Erreur réseau';
+        showRemoteResult(pk, false, message);
+        showToast('❌ ' + action + ' ' + name + ' : ' + message, 'error');
+    } finally {
+        button.textContent = label;
+        button.disabled = false;
+    }
+}
+
+document.addEventListener('click', function(event) {
+    var button = event.target.closest('[data-remote-action]');
+    if (button) postRemoteAction(button);
+});
+
+(function() {
+    var pending;
+    try { pending = sessionStorage.getItem('gitManagerToast'); } catch (e) { return; }
+    if (!pending) return;
+    try {
+        sessionStorage.removeItem('gitManagerToast');
+        var toast = JSON.parse(pending);
+        showToast(toast.message, toast.type);
+    } catch (e) { /* toast ignoré */ }
+})();

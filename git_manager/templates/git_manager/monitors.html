@@ -72,7 +72,7 @@
 let autoRefreshInterval = null;
 
 function checkRemotes() {
-    fetch('/api/check-remotes/')
+    fetch('/api/check-remotes/', { method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token }}'} })
         .then(r => r.json())
         .then(data => {
             const container = document.getElementById('alerts-container');

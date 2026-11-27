@@ -5,7 +5,6 @@ namespace: git-manager
 resources:
   - namespace.yaml
   - configmap.yaml
-  - secret.yaml
   - pv-sqlite.yaml
   - pvc-sqlite.yaml
   - pv-ssh.yaml

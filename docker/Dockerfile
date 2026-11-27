@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git openssh-client openssh-server cron \
+    git openssh-client openssh-server cron util-linux \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /var/run/sshd /root/.ssh \
     && chmod 700 /root/.ssh

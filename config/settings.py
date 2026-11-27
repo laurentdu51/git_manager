@@ -25,6 +25,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'git_manager.middleware.LoginRequiredMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -44,6 +45,7 @@ TEMPLATES = [{
 }]
 
 WSGI_APPLICATION = 'config.wsgi.application'
+LOGIN_URL = '/admin/login/'
 
 DATABASE_URL = config('DATABASE_URL', default=None)
 if DATABASE_URL:
@@ -74,10 +76,12 @@ USE_I18N = True
 USE_TZ = True
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Cache partagé entre les workers Gunicorn (et les réplicas montant /app/data).
+# Pour un cluster multi-nœuds, remplacer par un backend Redis partagé.
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'git-manager-cache',
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': config('CACHE_DIR', default=str(BASE_DIR / 'data' / 'cache')),
     }
 }
 
@@ -86,6 +90,12 @@ CACHE_TIMEOUT_LONG = 600
 
 API_TOKEN = config('API_TOKEN', default=None)
 ENABLE_SSH_SERVER = config('ENABLE_SSH_SERVER', default=False, cast=bool)
+
+# Nom (ou IP) public du relai affiché dans les commandes SSH.
+SERVER_HOST = config('SERVER_HOST', default=None)
+# Ne faire confiance à X-Forwarded-For que derrière un proxy connu.
+TRUST_X_FORWARDED_FOR = config('TRUST_X_FORWARDED_FOR', default=False, cast=bool)
+TRUSTED_PROXY_IPS = config('TRUSTED_PROXY_IPS', default='', cast=Csv())
 
 # Notifications
 SLACK_WEBHOOK_URL = config('SLACK_WEBHOOK_URL', default=None)

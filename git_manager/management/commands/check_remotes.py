@@ -69,10 +69,21 @@ class Command(BaseCommand):
                     fetch_result = svc.fetch(remote.name)
                     if not fetch_result['success']:
                         self.stdout.write(self.style.WARNING(f'  ⚠️ Fetch failed: {remote.name} — {fetch_result["stderr"]}'))
+                        with transaction.atomic():
+                            monitor, _ = RemoteMonitor.objects.get_or_create(remote=remote)
+                            monitor.status = 'error'
+                            monitor.last_error = fetch_result['stderr']
+                            monitor.last_check = timezone.now()
+                            monitor.save()
+                        alerts.append({
+                            'repo': repo.name, 'remote': remote.name,
+                            'branch': remote.branch, 'status': 'error',
+                            'ahead': 0, 'behind': 0,
+                        })
                         continue
-                    
-                    # Vérifier ahead/behind
-                    result = svc.get_ahead_behind(remote.name, remote.branch)
+
+                    # Le fetch vient d'être fait : éviter un second fetch inutile.
+                    result = svc.get_ahead_behind(remote.name, remote.branch, fetch=False)
                     
                     status = result.get('status', 'unknown')
                     ahead = result.get('ahead', 0)
@@ -85,7 +96,7 @@ class Command(BaseCommand):
                         monitor.commits_behind = behind
                         monitor.status = status
                         monitor.last_check = timezone.now()
-                        monitor.last_error = '' if result.get('success', True) else result.get('error', '')
+                        monitor.last_error = '' if result.get('success', True) else result.get('stderr', '')
                         monitor.save()
                     
                     # Afficher selon les options

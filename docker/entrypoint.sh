@@ -17,14 +17,14 @@ Host github.com
   User git
   IdentityFile /root/.ssh/id_ed25519
   IdentitiesOnly yes
-  StrictHostKeyChecking no
+  StrictHostKeyChecking yes
 
 Host gitlab.com
   HostName gitlab.com
   User git
   IdentityFile /root/.ssh/id_ed25519
   IdentitiesOnly yes
-  StrictHostKeyChecking no
+  StrictHostKeyChecking yes
 SSHEOF
     chmod 600 /root/.ssh/config
     echo "✅ Clé SSH OK."
@@ -33,7 +33,7 @@ fi
 # ── Git config ──
 git config --global user.email "${GIT_USER_EMAIL:-git-manager@docker.local}"
 git config --global user.name "${GIT_USER_NAME:-Git Manager}"
-git config --global --add safe.directory '*'
+git config --global --add safe.directory '/repos/*'
 
 # ── SSH server (pour accès local → relai) ──
 if [ "${ENABLE_SSH_SERVER:-false}" = "true" ]; then
@@ -46,7 +46,8 @@ mkdir -p /app/data
 
 # ── Migrations ──
 echo "📦 Migrations..."
-python manage.py makemigrations --noinput
+# Les migrations sont générées en développement et vérifiées en CI :
+# aucun makemigrations ici pour éviter des schémas divergents entre réplicas.
 python manage.py migrate --noinput
 
 # ── Synchronisation des dépôts ──
@@ -65,7 +66,7 @@ mkdir -p /var/spool/cron/crontabs
 
 # Créer le fichier crontab
 if [ ! -f /var/spool/cron/crontabs/root ]; then
-    echo "$CRON_SCHEDULE cd /app && python manage.py check_remotes --verbose >> /app/data/cron.log 2>&1" > /var/spool/cron/crontabs/root
+    echo "$CRON_SCHEDULE cd /app && flock -n /app/data/check_remotes.lock -c 'python manage.py check_remotes --verbose >> /app/data/cron.log 2>&1'" > /var/spool/cron/crontabs/root
     chmod 600 /var/spool/cron/crontabs/root
     echo "⏰ Configuration cron ($CRON_SCHEDULE)..."
     echo "Cron est démarré"

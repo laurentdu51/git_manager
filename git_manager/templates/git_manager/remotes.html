@@ -72,7 +72,7 @@
 function testRemote(pk) {
     const btn = document.getElementById('tb-'+pk);
     btn.textContent = '⏳'; btn.disabled = true;
-    fetch(`/remotes/${pk}/test/`).then(r=>r.json()).then(d=>{
+    fetch(`/remotes/${pk}/test/`, { method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(r=>r.json()).then(d=>{
         const rd = document.getElementById('tr-'+pk);
         const op = document.getElementById('to-'+pk);
         rd.style.display = 'block';

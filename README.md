@@ -18,7 +18,7 @@ Machine locale  ── git push ──▶  Git Manager (relai)  ── git push 
 
 ## Stack
 
-- Python 3.12 / Django 4.2
+- Python 3.12 / Django >=6.0,<6.1
 - SQLite (PostgreSQL optionnel)
 - Gunicorn + Whitenoise
 - Docker / docker-compose
@@ -43,6 +43,10 @@ Accès : `http://localhost:8000`
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Hôtes autorisés |
 | `REPOS_PATH` | — | Chemin hôte des dépôts Git à monter |
 | `SQLITE_PATH` | `/app/data/db.sqlite3` | Base SQLite |
+| `CACHE_DIR` | `/app/data/cache` | Cache fichier partagé entre workers |
+| `SERVER_HOST` | (automatique) | Hôte public affiché dans les commandes SSH |
+| `TRUST_X_FORWARDED_FOR` | `false` | Faire confiance à X-Forwarded-For (derrière proxy uniquement) |
+| `TRUSTED_PROXY_IPS` | vide | IPs/CIDR des proxies autorisés |
 | `DATABASE_URL` | — | PostgreSQL (optionnel, écrase SQLite) |
 | `ENABLE_SSH_SERVER` | `false` | Activer le serveur SSH relai |
 | `SSH_PORT` | `2222` | Port SSH externe |
@@ -70,7 +74,7 @@ echo "*/15 * * * * $(pwd)/scripts/check_remotes_cron.sh" | crontab -
 python manage.py test --verbosity=2
 ```
 
-75 tests : forms, models, services, vues, middleware.
+La suite couvre les formulaires, modèles, services Git, vues, authentification, middleware et monitoring.
 
 ## API
 
@@ -81,6 +85,8 @@ python manage.py test --verbosity=2
 | `GET /api/repos/ids/` | 60/min | Token | Liste id/name des dépôts |
 | `GET /api/repos/<pk>/ssh/` | 30/min | Token | Config SSH pour un dépôt |
 | `GET /api/check-remotes/` | 10/min | Login | Vérification des remotes (login requis) |
+
+L'interface web nécessite une connexion Django (`/admin/login/`). Les endpoints `/api/` (sauf `/api/health/`) acceptent soit un token Bearer valide, soit une session connectée ; sans `API_TOKEN` configuré, ils exigent une session.
 
 L'authentification API se fait via header : `Authorization: Bearer <token>`
 
@@ -95,3 +101,20 @@ L'authentification API se fait via header : `Authorization: Bearer <token>`
 - **SSH Local** — Guide de configuration pour connexion locale → relai → GitHub
 - **Backup auto** — Tag git `backup-YYYYMMDD-HHMMSS` avant chaque push
 - **Thème dark/light** — Toggle sauvegardé dans localStorage
+
+## Kubernetes
+
+Le Secret `git-manager-secret` n'est pas versionné : `kubernet/secret.yaml` est ignoré par Git et retiré de `kustomization.yaml`. Créez-le directement dans le cluster (le modèle `kubernet/secret.yaml.example` ne contient que des valeurs factices) :
+
+```bash
+kubectl -n git-manager create secret generic git-manager-secret \
+  --from-literal=SECRET_KEY="$(openssl rand -hex 32)" \
+  --from-literal=API_TOKEN="$(openssl rand -hex 24)" \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Avec Argo CD (`prune: true`), l'ancien Secret autrefois présent dans Git sera supprimé au prochain sync : recréez-le juste après, avant le redémarrage du déploiement.
+
+Le cache est stocké dans `/app/data/cache` (partagé entre les workers d'un même pod) et le cron de surveillance est protégé par `flock`. Si vous scalez sur plusieurs nœuds avec des volumes distincts, remplacez le cache fichier par Redis partagé.
+
+⚠️ La `SECRET_KEY` historiquement committée dans `kubernet/secret.yaml` doit être considérée comme compromise. Remplacez-la (les sessions existantes seront invalidées) et faites de même pour tout `API_TOKEN` utilisé.

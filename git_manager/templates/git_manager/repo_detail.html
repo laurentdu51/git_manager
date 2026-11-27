@@ -21,13 +21,20 @@
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap">
             {% for remote in remotes %}
-            <button onclick="fetchRemote({{ remote.pk }},'{{ remote.name }}')" class="btn btn-s" id="fb-{{ remote.pk }}" style="padding:5px 10px">⬇ Fetch {{ remote.name }}</button>
-            <button onclick="pullRemote({{ remote.pk }},'{{ remote.name }}')" class="btn btn-s" id="pb-{{ remote.pk }}" style="padding:5px 10px">⬇ Pull {{ remote.name }}</button>
+            <button type="button" data-remote-action="fetch" data-pk="{{ remote.pk }}"
+                    data-name="{{ remote.name }}" data-label="⬇ Fetch {{ remote.name }}"
+                    class="btn btn-s" style="padding:5px 10px"
+                    title="Récupérer les changements de {{ remote.name }}">⬇ Fetch {{ remote.name }}</button>
+            <button type="button" data-remote-action="pull" data-pk="{{ remote.pk }}"
+                    data-name="{{ remote.name }}" data-label="⬇ Pull {{ remote.name }}"
+                    class="btn btn-s" style="padding:5px 10px"
+                    title="Tirer les changements de {{ remote.name }} ({{ remote.branch }})">⬇ Pull {{ remote.name }}</button>
             <form method="post" action="{% url 'git_manager:push_now' %}">
                 {% csrf_token %}
                 <input type="hidden" name="remote_id" value="{{ remote.pk }}">
                 <input type="hidden" name="next" value="{% url 'git_manager:repo_detail' repo.pk %}">
-                <button type="submit" class="btn btn-p">⬆ Push → {{ remote.name }}/{{ remote.branch }}</button>
+                <button type="submit" class="btn btn-p"
+                        title="Pousser vers {{ remote.name }}/{{ remote.branch }}">⬆ Push → {{ remote.name }}/{{ remote.branch }}</button>
             </form>
             {% endfor %}
             <a href="{% url 'git_manager:repos' %}" class="btn btn-s">← Dépôts</a>
@@ -83,18 +90,33 @@
             </div>
             {% if remotes %}
             <table class="table">
-                <thead><tr><th>Nom</th><th>URL</th><th>Branche</th><th>Clé</th><th></th></tr></thead>
+                <thead><tr><th>Nom</th><th>URL</th><th>Branche</th><th>État</th><th>Clé</th><th></th></tr></thead>
                 <tbody>
                 {% for remote in remotes %}
                 <tr>
                     <td><strong>{{ remote.name }}</strong></td>
                     <td class="hash" style="font-size:.68rem">{{ remote.url|truncatechars:35 }}</td>
                     <td><span style="color:var(--accent)">{{ remote.branch }}</span></td>
+                    <td>
+                        {% if remote.monitor %}
+                        <span class="badge {% if remote.monitor.status == 'ok' %}bs{% elif remote.monitor.status == 'error' %}be{% else %}bw{% endif %}"
+                              title="{% if remote.monitor.last_check %}Vérifié le {{ remote.monitor.last_check|date:'d/m H:i' }}{% else %}Jamais vérifié{% endif %}{% if remote.monitor.last_error %} — {{ remote.monitor.last_error|truncatechars:100 }}{% endif %}">
+                            {{ remote.monitor.get_status_display }}{% if remote.monitor.status == 'ahead' or remote.monitor.status == 'behind' or remote.monitor.status == 'diverged' %} ↑{{ remote.monitor.commits_ahead }} ↓{{ remote.monitor.commits_behind }}{% endif %}
+                        </span>
+                        {% else %}
+                        <span class="badge bw" title="Aucune vérification enregistrée">—</span>
+                        {% endif %}
+                    </td>
                     <td>{% if remote.ssh_key %}<span class="badge bs" style="font-size:.62rem">🔑 {{ remote.ssh_key.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
                     <td>
                         <div style="display:flex;gap:4px">
-                            <button onclick="testRemote({{ remote.pk }},'{{ remote.name }}')" class="btn btn-s" id="tb-{{ remote.pk }}" style="padding:2px 7px;font-size:.7rem">⚡</button>
-                            <a href="{% url 'git_manager:edit_remote' remote.pk %}" class="btn btn-w" style="padding:2px 7px;font-size:.7rem">✏</a>
+                            <button type="button" data-remote-action="test" data-pk="{{ remote.pk }}"
+                                    data-name="{{ remote.name }}" data-label="⚡"
+                                    class="btn btn-s" id="tb-{{ remote.pk }}" style="padding:2px 7px;font-size:.7rem"
+                                    title="Tester la connexion SSH de {{ remote.name }}"
+                                    aria-label="Tester la connexion SSH de {{ remote.name }}">⚡</button>
+                            <a href="{% url 'git_manager:edit_remote' remote.pk %}" class="btn btn-w" style="padding:2px 7px;font-size:.7rem"
+                               title="Modifier {{ remote.name }}" aria-label="Modifier {{ remote.name }}">✏</a>
                         </div>
                         <div id="tr-{{ remote.pk }}" style="display:none;margin-top:4px">
                             <pre class="code" id="to-{{ remote.pk }}" style="font-size:.65rem;max-height:40px;overflow-y:auto"></pre>
@@ -148,7 +170,7 @@
 <!-- Logs d'actions pour ce dépôt -->
 <div class="card">
     <div class="card-title" style="justify-content:space-between">
-        <span>≡ Historique des actions ({{ push_logs|length }})</span>
+        <span>≡ Historique des actions ({% if push_logs_total > 20 %}20 dernières sur {{ push_logs_total }}{% else %}{{ push_logs|length }}{% endif %})</span>
         <div style="display:flex;align-items:center;gap:7px">
             <button type="button" onclick="toggleAllPushLogDetails(true)" class="btn btn-s" style="padding:3px 8px;font-size:.7rem">Tout déplier</button>
             <a href="{% url 'git_manager:logs' %}?repo={{ repo.pk }}" class="btn btn-s" style="padding:3px 8px;font-size:.7rem">Tout voir</a>
@@ -221,83 +243,25 @@ Host relay-{{ repo.name|lower }}
   User root
   IdentityFile ~/.ssh/relay_{{ repo.name|lower }}
   IdentitiesOnly yes
-  StrictHostKeyChecking no
 
 # ④ Remote + push
 git remote add relay ssh://root@{{ server_ip }}:{{ ssh_port }}{{ repo.path }}
-git push relay main</pre>
-        <button onclick="copyAll()" class="btn btn-p" style="margin-top:8px">📋 Copier toutes les commandes</button>
+git push relay {{ branch|default:'HEAD' }}</pre>
+        <button type="button" onclick="copyAll(event)" class="btn btn-p" style="margin-top:8px">📋 Copier toutes les commandes</button>
     </div>
 </div>
 
 
 
 <script>
-function copyAll() {
+function copyAll(event) {
     const txt = document.getElementById('ssh-all-commands').textContent;
     navigator.clipboard.writeText(txt).then(() => {
-        const btn = event.target;
+        const btn = event.currentTarget;
+        const label = btn.textContent;
         btn.textContent = '✅ Copié!';
-        setTimeout(() => btn.textContent = '📋 Copier toutes les commandes', 2000);
-    });
+        setTimeout(() => { btn.textContent = label; }, 2000);
+    }).catch(() => showToast('❌ Copie impossible', 'error'));
 }
-
-function testRemote(pk, name) {
-    const btn = document.getElementById('tb-' + pk);
-    btn.textContent = '⏳'; btn.disabled = true;
-    fetch(`/remotes/${pk}/test/`).then(r => r.json()).then(d => {
-        const tr = document.getElementById('tr-' + pk);
-        const to = document.getElementById('to-' + pk);
-        tr.style.display = 'block';
-        to.style.color = d.success ? 'var(--accent)' : 'var(--danger)';
-        to.textContent = (d.success ? '✅ ' : '❌ ') + d.output;
-        btn.textContent = '⚡'; btn.disabled = false;
-    }).catch(e => {
-        document.getElementById('tr-' + pk).style.display = 'block';
-        document.getElementById('to-' + pk).textContent = '❌ ' + e;
-        btn.textContent = '⚡'; btn.disabled = false;
-    });
-}
-
-function fetchRemote(pk, name) {
-    const btn = document.getElementById('fb-' + pk);
-    if (!btn) return;
-    btn.textContent = '⏳'; btn.disabled = true;
-    fetch(`/remotes/${pk}/fetch/`)
-        .then(r => r.json())
-        .then(d => {
-            if (d.success) {
-                location.reload();
-            } else {
-                alert('❌ Fetch ' + name + ' échoué: ' + d.error);
-                btn.textContent = '⬇ Fetch ' + name; btn.disabled = false;
-            }
-        })
-        .catch(e => {
-            alert('❌ Erreur: ' + e.message);
-            btn.textContent = '⬇ Fetch ' + name; btn.disabled = false;
-        });
-}
-
-function pullRemote(pk, name) {
-    const btn = document.getElementById('pb-' + pk);
-    if (!btn) return;
-    btn.textContent = '⏳'; btn.disabled = true;
-    fetch(`/remotes/${pk}/pull/`)
-        .then(r => r.json())
-        .then(d => {
-            const msg = d.success
-                ? `✅ Pull ${name} réussi`
-                : `❌ Pull ${name} échoué: ${d.error}`;
-            alert(msg);
-            btn.textContent = '⬇ Pull ' + name; btn.disabled = false;
-            if (d.success) location.reload();
-        })
-        .catch(e => {
-            alert('❌ Erreur: ' + e.message);
-            btn.textContent = '⬇ Pull ' + name; btn.disabled = false;
-        });
-}
-
 </script>
 {% endblock %}

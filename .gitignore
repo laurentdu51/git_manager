@@ -13,6 +13,7 @@ data/
 
 # Environment
 .env
+kubernet/secret.yaml
 
 # IDE
 .git-manager-app.code-workspace

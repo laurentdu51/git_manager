@@ -284,7 +284,7 @@ function testKey(name, host) {
 function checkRemote(pk) {
     const c = document.getElementById('remote-status-' + pk);
     c.innerHTML = '<span class="muted" style="font-size:.72rem">⏳</span>';
-    fetch(`/remotes/${pk}/test/`)
+    fetch(`/remotes/${pk}/test/`, { method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token }}'} })
         .then(r => r.json())
         .then(d => {
             const badge = d.success

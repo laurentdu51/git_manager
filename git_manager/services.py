@@ -160,24 +160,34 @@ class GitService:
                     })
         return commits
 
-    def get_ahead_behind(self, remote: str, branch: str = 'main') -> dict:
+    def get_ahead_behind(self, remote: str, branch: str = 'main',
+                         fetch: bool = True) -> dict:
         """Retourne le nombre de commits ahead/behind par rapport au remote."""
         if not remote or not branch:
             return {'success': False, 'ahead': 0, 'behind': 0, 'status': 'error', 'stderr': 'Remote and branch are required'}
 
-        fetch_result = self.fetch(remote)
-        if not fetch_result['success']:
-            return {'success': False, 'ahead': 0, 'behind': 0, 'status': 'error', 'stderr': fetch_result['stderr']}
+        if fetch:
+            fetch_result = self.fetch(remote)
+            if not fetch_result['success']:
+                return {'success': False, 'ahead': 0, 'behind': 0, 'status': 'error', 'stderr': fetch_result['stderr']}
 
         check_remote = self._run(['git', 'rev-parse', f'{remote}/{branch}'])
         if not check_remote['success']:
             return {'success': False, 'ahead': 0, 'behind': 0, 'status': 'error', 'stderr': f'Remote branch {remote}/{branch} not found'}
 
-        r = self._run(['git', 'rev-list', f'{remote}/{branch}...HEAD', '--count'])
-        ahead = int(r['stdout']) if r['success'] and r['stdout'].isdigit() else 0
+        # « A...B » compte la différence symétrique : les deux sens donnent
+        # le même résultat. « A..B » compte seulement les commits de B absents de A.
+        r = self._run(['git', 'rev-list', '--count', f'{remote}/{branch}..HEAD'])
+        if not r['success']:
+            return {'success': False, 'ahead': 0, 'behind': 0,
+                    'status': 'error', 'stderr': r['stderr']}
+        ahead = int(r['stdout']) if r['stdout'].isdigit() else 0
 
-        r = self._run(['git', 'rev-list', f'HEAD...{remote}/{branch}', '--count'])
-        behind = int(r['stdout']) if r['success'] and r['stdout'].isdigit() else 0
+        r = self._run(['git', 'rev-list', '--count', f'HEAD..{remote}/{branch}'])
+        if not r['success']:
+            return {'success': False, 'ahead': 0, 'behind': 0,
+                    'status': 'error', 'stderr': r['stderr']}
+        behind = int(r['stdout']) if r['stdout'].isdigit() else 0
 
         if ahead > 0 and behind > 0:
             status = 'diverged'
@@ -190,13 +200,14 @@ class GitService:
 
         return {'success': True, 'ahead': ahead, 'behind': behind, 'status': status}
 
-    def get_ahead_behind_cached(self, remote: str, branch: str = 'main', timeout: int = 300) -> dict:
+    def get_ahead_behind_cached(self, remote: str, branch: str = 'main',
+                                timeout: int = 300, fetch: bool = True) -> dict:
         """Version cached de get_ahead_behind."""
         cache_key = f'git_ahead_behind_{self.repo_path}_{remote}_{branch}'
         cached = cache.get(cache_key)
         if cached is not None:
             return cached
-        result = self.get_ahead_behind(remote, branch)
+        result = self.get_ahead_behind(remote, branch, fetch=fetch)
         cache.set(cache_key, result, timeout)
         return result
 

@@ -7,9 +7,10 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.conf import settings
 
-from .models import GitRepo, GitRemote, PushLog, SshKey
+from .models import GitRepo, GitRemote, PushLog, RemoteMonitor, SshKey
 from .services import GitService
 from . import ssh_service
 from .utils import detect_server_ip, detect_ssh_port
@@ -68,8 +69,9 @@ def repo_detail(request, pk):
     is_git = svc.is_git_repo()
     server_ip = detect_server_ip(request)
     ssh_port = detect_ssh_port()
-    remotes = repo.remotes.select_related('ssh_key').all()
-    push_logs = PushLog.objects.filter(repo=repo).select_related('remote')[:20]
+    remotes = repo.remotes.select_related('ssh_key', 'monitor').all()
+    push_logs_qs = PushLog.objects.filter(repo=repo).select_related('remote')
+    push_logs = push_logs_qs[:20]
     git_log = svc.get_log(10) if is_git else []
     remote_branches = svc.list_remote_branches() if is_git else []
 
@@ -82,6 +84,7 @@ def repo_detail(request, pk):
         'git_log': git_log,
         'remotes': remotes,
         'push_logs': push_logs,
+        'push_logs_total': push_logs_qs.count(),
         'server_ip': server_ip,
         'ssh_port': ssh_port,
         'ssh_keys': SshKey.objects.all(),
@@ -299,6 +302,7 @@ def delete_remote(request, pk):
     return redirect('git_manager:repo_detail', pk=repo_pk)
 
 
+@require_POST
 def test_remote(request, pk):
     remote = get_object_or_404(GitRemote, pk=pk)
     key_path = remote.ssh_key.key_path if remote.ssh_key else None
@@ -319,6 +323,7 @@ def test_remote(request, pk):
     return JsonResponse(result)
 
 
+@require_POST
 def fetch_remote(request, pk):
     remote = get_object_or_404(GitRemote, pk=pk)
     key_path = remote.ssh_key.key_path if remote.ssh_key else None
@@ -344,6 +349,7 @@ def fetch_remote(request, pk):
     })
 
 
+@require_POST
 def pull_remote(request, pk):
     remote = get_object_or_404(GitRemote, pk=pk)
     key_path = remote.ssh_key.key_path if remote.ssh_key else None
@@ -403,7 +409,10 @@ def push_now(request):
         messages.error(request, f'❌ {result["stderr"]}')
 
     next_url = request.POST.get('next', '')
-    if next_url.startswith('/'):
+    if (next_url.startswith('/') and not next_url.startswith('//')
+            and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={request.get_host()},
+                require_https=request.is_secure())):
         return redirect(next_url)
     return redirect('git_manager:repo_detail', pk=repo.pk)
 
@@ -491,7 +500,7 @@ def ssh_local_view(request):
         'ssh_keys': SshKey.objects.all(),
         'repos': GitRepo.objects.filter(is_active=True),
         'ssh_enabled': settings.ENABLE_SSH_SERVER,
-        'ssh_command': f'ssh -p {ssh_port} -o StrictHostKeyChecking=no root@{server_ip}',
+        'ssh_command': f'ssh -p {ssh_port} root@{server_ip}',
     })
 
 # ── Arborescence ────────────────────────────────────────────────────────
@@ -554,6 +563,7 @@ def api_repo_ssh_config(request, pk):
 # ── Surveillance ─────────────────────────────────────────────────────────
 
 @login_required
+@require_POST
 @rate_limit(requests_per_minute=10, key_prefix='check_remotes')
 def check_remotes_view(request):
     """Vérifie l'état de tous les remotes et retourne les alertes."""

@@ -9,7 +9,7 @@ Django 6.0 web app that manages multiple Git repos: dashboard, remote management
 - **Server**: Gunicorn + Whitenoise (static files). No ASGI.
 - **Frontend**: Server-rendered Django templates + vanilla JS + plain CSS (dark/light theme via CSS variables). No JS build step.
 - **Docker**: `python:3.12-slim` base, compose with SSH + cron.
-- **CI**: GitHub Actions (`tests.yml`): syntax check, 75 tests, migration check.
+- **CI**: GitHub Actions (`tests.yml`): compileall, full test suite, migration check.
 
 ## Project Structure
 ```
@@ -21,19 +21,20 @@ git_manager/     — Single Django app
 ├── forms.py     — Form classes + validators
 ├── services.py  — GitService (subprocess calls to git)
 ├── ssh_service.py — SSH key operations
-├── middleware.py — API auth decorator + rate-limiting
+├── middleware.py — LoginRequiredMiddleware, API auth, rate-limiting
+├── utils.py      — server IP detection, trusted client IP
 ├── notifications.py — Slack + email alerts
 ├── urls.py      — All URL patterns (app_name='git_manager')
 ├── management/commands/ — check_remotes.py, sync_repos.py
 ├── templates/git_manager/ — 11 HTML templates
 ├── static/git_manager/ — css/style.css, js/app.js
-└── tests/       — test_forms, test_models, test_services, test_views
+└── tests/       — test_forms, test_models, test_services, test_views, test_middleware
 docker/          — Dockerfile, entrypoint.sh
 ```
 
 ## Key Commands
 ```bash
-# Run all 75 tests
+# Run all tests
 python manage.py test --verbosity=2
 
 # Run a specific test file
@@ -48,8 +49,8 @@ python manage.py sync_repos [--dry-run]
 # Run dev server
 python manage.py runserver 0.0.0.0:8000
 
-# Lint (no linter configured, only syntax check in CI):
-python -m py_compile manage.py config/ git_manager/
+# Syntax check (no linter configured):
+python -m compileall -q manage.py config git_manager
 
 # Verify migrations are in sync
 python manage.py makemigrations --check --dry-run
@@ -72,20 +73,20 @@ docker compose exec web bash
 - App verbose_name: `Gestionnaire Git`
 
 ## Models
-- **SshKey**: name, key_type (rsa/ed25519), public_key, private_key (encrypted), created_at, updated_at
-- **GitRepo**: name, path (unique), is_active, ssh_key (FK to SshKey), created_at, updated_at
-- **GitRemote**: repo (FK), name, url, is_active, created_at
-- **PushLog**: remote (FK), status (success/pending/failed), commit_hash, commit_message, error_message, user, created_at
-- **RemoteMonitor**: remote (FK), status (reachable/unreachable), response_time_ms, last_checked, error_message
+- **SshKey**: name (unique), key_path, public_key, fingerprint, created_at
+- **GitRepo**: name (unique), path, description, is_active, created_at
+- **GitRemote**: repo (FK), name, url, branch, ssh_key (FK SET_NULL), is_active, use_force, created_at, updated_at
+- **PushLog**: repo/remote (FK SET_NULL), action (push/pull/fetch/test/check), status (success/error/pending), triggered_by (manual/scheduler/webhook/api), commit_hash, commit_message, output, error_output, created_at
+- **RemoteMonitor**: remote (OneToOne), status (ok/error/ahead/behind/diverged/unknown), ssh_reachable, commits_ahead, commits_behind, last_check, last_error, check_duration_ms
 
 ## Key Patterns
-- **GitService** (`services.py`): wraps all `git` subprocess calls. Constructor takes `repo_path`, `ssh_key_path` (optional). Methods: `fetch()`, `pull()`, `push()`, `status()`, `log()`, `list_branches()`, `get_remote_url()`, `repo_exists()`, `init_repo()`, `add_remote()`, `set_url()`, `rename_branch()`, `diff_file_log()`.
-- **SSH relay**: local machine → Git Manager (SSH on port 2222) → GitHub/GitLab. Managed via `ssh_service.py`.
-- **API auth**: Bearer token via `@api_auth_required` decorator + `@rate_limit` decorator (max 60 req/min).
+- **GitService** (`services.py`): wraps `git` subprocess calls. Constructor: `repo_path`, optional `ssh_key_path`. Methods: `is_git_repo()`, `get_status()`, `get_current_branch()`, `get_last_commit()`, `get_remotes()`, `add_remote()`, `remove_remote()`, `fetch()`, `pull()`, `push()`, `create_backup_tag()`, `get_log()`, `get_ahead_behind(..., fetch=True)`, `get_ahead_behind_cached()`, `list_tree()`, `list_remote_branches()`. Module helpers: `init_repo()`, `clone_repo()`.
+- **SSH relay**: local machine → Git Manager (SSH port 2222) → GitHub/GitLab. Managed via `ssh_service.py`; host keys are verified (`StrictHostKeyChecking=yes`) via `known_hosts`.
+- **API auth**: `LoginRequiredMiddleware` requires a Django session everywhere except healthcheck, admin and static. `/api/` also accepts `Authorization: Bearer <token>` (`@api_auth_required`) and applies `@rate_limit` (30–60 req/min). State-changing views use `@require_POST` + CSRF.
 - **Notifications**: `notifications.py` sends Slack webhook or email alerts for remote failures.
-- **Cache**: LocMemCache with prefix `git-manager-cache`, timeout 300s.
-- **Middleware**: `ApiMiddleware` handles token auth from `Authorization: Bearer <token>` header or `api_token` GET param.
-- **Docker entrypoint**: injects SSH key, runs makemigrations+migrate, sync_repos, collectstatic, sets up cron for check_remotes, starts gunicorn.
+- **Cache**: file-based cache in `data/cache` (shared by Gunicorn workers), 300s timeout for ahead/behind.
+- **Client IP**: `utils.get_client_ip()` ignores `X-Forwarded-For` unless `TRUST_X_FORWARDED_FOR` is enabled and `REMOTE_ADDR` matches `TRUSTED_PROXY_IPS`.
+- **Docker entrypoint**: injects SSH key, runs migrate, sync_repos, collectstatic, sets up `flock`-protected cron for check_remotes, starts gunicorn. Migrations are generated in development only (checked in CI).
 
 ## Configuration (`.env`)
 | Variable | Default | Notes |
@@ -93,8 +94,13 @@ docker compose exec web bash
 | `SECRET_KEY` | (required) | Change in production |
 | `DEBUG` | `False` | |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1,*` | |
-| `DB_ENGINE` | `sqlite` | or `postgres` |
-| `DATABASE_URL` | (optional) | If set, overrides DB_ENGINE |
+| `DB_ENGINE` | `sqlite` | Documented only; settings use `DATABASE_URL` |
+| `DATABASE_URL` | (optional) | If set, switches to PostgreSQL |
+| `SQLITE_PATH` | `data/db.sqlite3` | SQLite database path |
+| `CACHE_DIR` | `data/cache` | File-based cache directory |
+| `SERVER_HOST` | (optional) | Public relay host used in SSH commands |
+| `TRUST_X_FORWARDED_FOR` | `false` | Trust proxy header (behind trusted proxy only) |
+| `TRUSTED_PROXY_IPS` | empty | Proxy IPs/CIDRs allowed to set XFF |
 | `GIT_USER_EMAIL` | `deploy@local.test` | |
 | `GIT_USER_NAME` | `Git Manager` | |
 | `ENABLE_SSH_SERVER` | `false` | Starts sshd in container |
@@ -108,13 +114,15 @@ docker compose exec web bash
 /                          — Dashboard
 /repos/                    — Repo list
 /repos/<pk>/               — Repo detail
+/repos/<pk>/tree/          — Git tree JSON (GET)
 /remotes/                  — Remote management
 /monitors/                 — Remote monitoring
-/logs/                     — Push log history
-/ssh/                      — SSH key management
-/api/health/               — Health check
+/logs/                     — Push log history (paginated)
+/logs/file/, /logs/file/raw/ — Application log viewer
+/ssh/, /ssh/local/         — SSH key management and relay guide
+/api/health/               — Health check (public)
 /api/status/               — Status JSON
 /api/repos/ids/            — Repo IDs JSON
 /api/repos/<pk>/ssh/       — SSH config JSON
-/api/check-remotes/        — Trigger remote check
+/api/check-remotes/        — Trigger remote check (POST, login required)
 ```
