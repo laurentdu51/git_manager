@@ -14,11 +14,18 @@
     {% if logs %}
     <div class="table-wrap">
     <table class="table">
-        <thead><tr><th>Action</th><th>Status</th><th>Dépôt</th><th>Remote</th><th>Branche</th><th>Commit</th><th>Message</th><th>Date</th></tr></thead>
+        <thead><tr><th>Action</th><th>Origine</th><th>Status</th><th>Dépôt</th><th>Remote</th><th>Branche</th><th>Commit</th><th>Message</th><th>Date</th></tr></thead>
         <tbody>
         {% for log in logs %}
         <tr>
             <td><span class="badge bw">{{ log.get_action_display }}</span></td>
+            <td>
+                {% if log.is_automatic %}
+                <span class="badge ba" title="Exécuté automatiquement par le planificateur">Automatique</span>
+                {% else %}
+                <span class="badge bn" title="Déclenché depuis l'interface">{{ log.origin_label }}</span>
+                {% endif %}
+            </td>
             <td>
                 <span class="badge {% if log.status == 'success' %}bs{% elif log.status == 'error' %}be{% else %}bw{% endif %}">{{ log.get_status_display }}</span>
                 {% if log.error_output %}

@@ -97,6 +97,21 @@ class PushLog(models.Model):
     def __str__(self):
         return f"[{self.status}] {self.action} {self.repo_name}/{self.remote_name}"
 
+    @property
+    def is_automatic(self) -> bool:
+        """True when the action was run by the scheduler, not by a user."""
+        return self.triggered_by == 'scheduler'
+
+    @property
+    def origin_label(self) -> str:
+        """Human readable French label for the action origin."""
+        return {
+            'manual': 'Utilisateur',
+            'scheduler': 'Automatique',
+            'webhook': 'Webhook',
+            'api': 'API',
+        }.get(self.triggered_by, self.triggered_by)
+
     class Meta:
         ordering = ['-created_at']
         verbose_name = "Log d'action"

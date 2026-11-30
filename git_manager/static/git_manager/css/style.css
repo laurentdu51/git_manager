@@ -59,6 +59,8 @@ body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:1
 .bs{background:rgba(74,222,128,.15);color:var(--accent)}
 .be{background:rgba(248,113,113,.15);color:var(--danger)}
 .bw{background:rgba(251,146,60,.15);color:var(--warn)}
+.ba{background:rgba(34,211,238,.15);color:var(--accent2)}
+.bn{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
 .msgs{margin-bottom:16px}
 .msg{padding:10px 14px;border-radius:7px;font-size:.8rem;margin-bottom:5px;display:flex;align-items:center;gap:7px}
 .msg-success{background:rgba(74,222,128,.15);border:1px solid rgba(74,222,128,.3);color:var(--accent)}

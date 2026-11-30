@@ -67,6 +67,23 @@ class TestPushLogModel(TestCase):
         log = PushLog.objects.first()
         self.assertIsNotNone(log)
 
+    def test_origin_label_distinguishes_user_and_scheduler(self):
+        manual = PushLog.objects.create(
+            repo=self.repo, remote=self.remote, action='push',
+            repo_name='test', remote_name='origin', branch='main',
+            status='success', triggered_by='manual'
+        )
+        automatic = PushLog.objects.create(
+            repo=self.repo, remote=self.remote, action='pull',
+            repo_name='test', remote_name='origin', branch='main',
+            status='success', triggered_by='scheduler'
+        )
+
+        self.assertFalse(manual.is_automatic)
+        self.assertEqual(manual.origin_label, 'Utilisateur')
+        self.assertTrue(automatic.is_automatic)
+        self.assertEqual(automatic.origin_label, 'Automatique')
+
 
 class TestRemoteMonitorModel(TestCase):
     def setUp(self):

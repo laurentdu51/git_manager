@@ -527,6 +527,22 @@ class TestLogsViews(TestCase):
         response = self.client.get(reverse('git_manager:logs'), {'status': 'success'})
         self.assertEqual(response.status_code, 200)
 
+    def test_logs_view_shows_action_origin(self):
+        PushLog.objects.create(
+            repo=self.repo, remote=self.remote, action='push',
+            repo_name='test-repo', remote_name='origin', branch='main',
+            status='success', triggered_by='manual'
+        )
+        PushLog.objects.create(
+            repo=self.repo, remote=self.remote, action='pull',
+            repo_name='test-repo', remote_name='origin', branch='main',
+            status='success', triggered_by='scheduler'
+        )
+        response = self.client.get(reverse('git_manager:logs'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Utilisateur')
+        self.assertContains(response, 'Automatique')
+
     def test_file_logs_view(self):
         response = self.client.get(reverse('git_manager:file_logs'))
         self.assertEqual(response.status_code, 200)
