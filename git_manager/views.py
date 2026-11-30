@@ -74,15 +74,38 @@ def repo_detail(request, pk):
     push_logs = push_logs_qs[:20]
     git_log = svc.get_log(10) if is_git else []
     remote_branches = svc.list_remote_branches() if is_git else []
+    git_status = svc.get_status() if is_git else None
+
+    remote_stats = {
+        'total': remotes.count(), 'ok': 0, 'error': 0, 'ahead': 0,
+        'behind': 0, 'diverged': 0, 'unknown': 0,
+    }
+    for remote in remotes:
+        try:
+            status = remote.monitor.status if remote.monitor else 'unknown'
+        except RemoteMonitor.DoesNotExist:
+            status = 'unknown'
+        key = status if status in remote_stats else 'unknown'
+        remote_stats[key] += 1
+
+    status_output = ''
+    if git_status and isinstance(git_status, dict):
+        status_output = git_status.get('stdout', '') or ''
+    git_changes = sum(
+        1 for line in status_output.splitlines()
+        if line.strip() and not line.startswith('## ')
+    )
 
     return render(request, 'git_manager/repo_detail.html', {
         'repo': repo,
         'is_git': is_git,
         'branch': svc.get_current_branch() if is_git else None,
         'last_commit': svc.get_last_commit() if is_git else None,
-        'git_status': svc.get_status() if is_git else None,
+        'git_status': git_status,
+        'git_changes': git_changes,
         'git_log': git_log,
         'remotes': remotes,
+        'remote_stats': remote_stats,
         'push_logs': push_logs,
         'push_logs_total': push_logs_qs.count(),
         'server_ip': server_ip,

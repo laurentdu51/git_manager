@@ -3,7 +3,7 @@
 {% block page_title %}Remotes Git{% endblock %}
 {% block content %}
 <div class="card">
-    <div class="card-title">＋ Ajouter un remote</div>
+    <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Ajouter un remote</div>
     <form method="post" action="{% url 'git_manager:add_remote' %}">
         {% csrf_token %}
         <div class="g2">
@@ -13,7 +13,7 @@
                         <option value="">— Choisir —</option>
                         {% for repo in repos %}<option value="{{ repo.pk }}">{{ repo.name }} ({{ repo.path }})</option>{% endfor %}
                     </select>
-                    {% if not repos %}<p class="muted" style="margin-top:3px">⚠ <a href="{% url 'git_manager:repos' %}" style="color:var(--accent2)">Créer un dépôt →</a></p>{% endif %}
+                    {% if not repos %}<p class="muted" style="margin-top:3px"><svg class="icon" aria-hidden="true"><use href="#i-warn"></use></svg> <a href="{% url 'git_manager:repos' %}" style="color:var(--accent2)">Créer un dépôt →</a></p>{% endif %}
                 </div>
                 <div class="fg"><label class="fl">Nom du remote</label><input type="text" name="name" class="fi" placeholder="origin, github…" required></div>
                 <div class="fg"><label class="fl">URL SSH</label><input type="text" name="url" class="fi" placeholder="git@github.com:user/repo.git" required></div>
@@ -25,10 +25,10 @@
                         <option value="">— Aucune —</option>
                         {% for key in ssh_keys %}<option value="{{ key.pk }}">{{ key.name }} — {{ key.fingerprint|truncatechars:35 }}</option>{% endfor %}
                     </select>
-                    {% if not key_exists %}<p class="muted" style="margin-top:3px">⚠ <a href="{% url 'git_manager:ssh' %}" style="color:var(--accent2)">Créer une clé →</a></p>{% endif %}
+                    {% if not key_exists %}<p class="muted" style="margin-top:3px"><svg class="icon" aria-hidden="true"><use href="#i-warn"></use></svg> <a href="{% url 'git_manager:ssh' %}" style="color:var(--accent2)">Créer une clé →</a></p>{% endif %}
                 </div>
                 <div class="fg"><label class="fc"><input type="checkbox" name="use_force"> --force-with-lease</label></div>
-                <button type="submit" class="btn btn-p">＋ Ajouter</button>
+                <button type="submit" class="btn btn-p"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Ajouter</button>
             </div>
         </div>
     </form>
@@ -36,7 +36,8 @@
 
 {% for repo in repos %}{% if repo.remotes.all %}
 <div class="card">
-    <div class="card-title">◻ {{ repo.name }} <span class="hash" style="font-size:.7rem;margin-left:5px">{{ repo.path }}</span></div>
+    <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-repo"></use></svg> {{ repo.name }} <span class="hash" style="font-size:.7rem;margin-left:5px">{{ repo.path }}</span></div>
+    <div class="table-wrap">
     <table class="table">
         <thead><tr><th>Remote</th><th>URL</th><th>Branche</th><th>Clé SSH</th><th>Force</th><th>Actions</th></tr></thead>
         <tbody>
@@ -45,14 +46,14 @@
             <td><strong>{{ remote.name }}</strong></td>
             <td class="hash">{{ remote.url|truncatechars:50 }}</td>
             <td><span style="color:var(--accent)">{{ remote.branch }}</span></td>
-            <td>{% if remote.ssh_key %}<span class="badge bs">🔑 {{ remote.ssh_key.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{% if remote.ssh_key %}<span class="badge bs"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> {{ remote.ssh_key.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
             <td>{% if remote.use_force %}<span class="badge bw">oui</span>{% else %}—{% endif %}</td>
             <td>
                 <div style="display:flex;gap:5px;flex-wrap:wrap">
-                    <button onclick="testRemote({{ remote.pk }})" class="btn btn-s" id="tb-{{ remote.pk }}" style="padding:3px 8px">⚡ Test</button>
-                    <a href="{% url 'git_manager:edit_remote' remote.pk %}" class="btn btn-w" style="padding:3px 8px">✏</a>
+                    <button onclick="testRemote({{ remote.pk }})" class="btn btn-s" id="tb-{{ remote.pk }}" style="padding:3px 8px"><svg class="icon" aria-hidden="true"><use href="#i-test"></use></svg> Test</button>
+                    <a href="{% url 'git_manager:edit_remote' remote.pk %}" class="btn btn-w" style="padding:3px 8px" aria-label="Modifier"><svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg></a>
                     <form method="post" action="{% url 'git_manager:delete_remote' remote.pk %}" onsubmit="return confirm('Supprimer ?')">
-                        {% csrf_token %}<button type="submit" class="btn btn-d" style="padding:3px 8px">✕</button>
+                        {% csrf_token %}<button type="submit" class="btn btn-d" style="padding:3px 8px" aria-label="Supprimer"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button>
                     </form>
                 </div>
                 <div id="tr-{{ remote.pk }}" style="display:none;margin-top:5px">
@@ -63,26 +64,31 @@
         {% endfor %}
         </tbody>
     </table>
+    </div>
 </div>
 {% endif %}{% empty %}
 <div class="card"><p class="muted">Aucun dépôt. <a href="{% url 'git_manager:repos' %}" style="color:var(--accent2)">Créer →</a></p></div>
 {% endfor %}
 
 <script>
+const testBtnHtml = '<svg class="icon" aria-hidden="true"><use href="#i-test"></use></svg> Test';
 function testRemote(pk) {
     const btn = document.getElementById('tb-'+pk);
-    btn.textContent = '⏳'; btn.disabled = true;
+    btn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg>';
+    btn.disabled = true;
     fetch(`/remotes/${pk}/test/`, { method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(r=>r.json()).then(d=>{
         const rd = document.getElementById('tr-'+pk);
         const op = document.getElementById('to-'+pk);
         rd.style.display = 'block';
         op.style.color = d.success ? 'var(--accent)' : 'var(--danger)';
-        op.textContent = (d.success ? '✅ ' : '❌ ') + d.output;
-        btn.textContent = '⚡ Test'; btn.disabled = false;
+        op.textContent = d.output;
+        btn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-' + (d.success ? 'check-circle' : 'close-circle') + '"></use></svg> Test';
+        setTimeout(() => { btn.innerHTML = testBtnHtml; btn.disabled = false; }, 1500);
     }).catch(e=>{
         document.getElementById('tr-'+pk).style.display='block';
-        document.getElementById('to-'+pk).textContent='❌ '+e;
-        btn.textContent='⚡ Test'; btn.disabled=false;
+        document.getElementById('to-'+pk).textContent=String(e);
+        btn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-close-circle"></use></svg> Test';
+        setTimeout(() => { btn.innerHTML = testBtnHtml; btn.disabled = false; }, 1500);
     });
 }
 </script>

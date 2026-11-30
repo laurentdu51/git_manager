@@ -3,7 +3,7 @@
 {% block page_title %}Modifier le Remote{% endblock %}
 {% block content %}
 <div class="card" style="max-width:560px">
-    <div class="card-title">✏ {{ remote.repo.name }} → {{ remote.name }}</div>
+    <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg> {{ remote.repo.name }} → {{ remote.name }}</div>
     <form method="post">
         {% csrf_token %}
         <div class="fg"><label class="fl">URL SSH</label><input type="text" name="url" class="fi" value="{{ remote.url }}" required></div>
@@ -20,7 +20,7 @@
         </div>
         <div class="fg"><label class="fc"><input type="checkbox" name="use_force" {% if remote.use_force %}checked{% endif %}> --force-with-lease</label></div>
         <div style="display:flex;gap:9px;margin-top:5px">
-            <button type="submit" class="btn btn-p">💾 Sauvegarder</button>
+            <button type="submit" class="btn btn-p"><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg> Sauvegarder</button>
             <a href="{% url 'git_manager:remotes' %}" class="btn btn-s">Annuler</a>
         </div>
     </form>

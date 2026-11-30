@@ -1,6 +1,6 @@
 {% extends "git_manager/base.html" %}
 {% block title %}{{ repo.name }} — Git Manager{% endblock %}
-{% block page_title %}◻ {{ repo.name }}{% endblock %}
+{% block page_title %}<svg class="icon icon-lg" aria-hidden="true"><use href="#i-repo"></use></svg> {{ repo.name }}{% endblock %}
 
 {% block content %}
 
@@ -8,36 +8,20 @@
 <div class="card" style="margin-bottom:16px">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
         <div>
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:5px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:5px;flex-wrap:wrap">
                 {% if is_git %}
-                <span class="badge bs">git ✓</span>
-                {% if branch %}<span style="color:var(--accent2);font-size:.85rem">⎇ {{ branch }}</span>{% endif %}
+                <span class="badge bs"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> git</span>
+                {% if branch %}<span style="color:var(--accent2);font-size:.85rem;display:inline-flex;align-items:center;gap:4px"><svg class="icon" aria-hidden="true"><use href="#i-branch"></use></svg> {{ branch }}</span>{% endif %}
                 {% else %}
-                <span class="badge be">⚠ Pas de repo git</span>
+                <span class="badge be"><svg class="icon" aria-hidden="true"><use href="#i-warn"></use></svg> Pas de repo git</span>
                 {% endif %}
             </div>
             <span class="hash">{{ repo.path }}</span>
             {% if repo.description %}<p class="muted" style="margin-top:4px">{{ repo.description }}</p>{% endif %}
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap">
-            {% for remote in remotes %}
-            <button type="button" data-remote-action="fetch" data-pk="{{ remote.pk }}"
-                    data-name="{{ remote.name }}" data-label="⬇ Fetch {{ remote.name }}"
-                    class="btn btn-s" style="padding:5px 10px"
-                    title="Récupérer les changements de {{ remote.name }}">⬇ Fetch {{ remote.name }}</button>
-            <button type="button" data-remote-action="pull" data-pk="{{ remote.pk }}"
-                    data-name="{{ remote.name }}" data-label="⬇ Pull {{ remote.name }}"
-                    class="btn btn-s" style="padding:5px 10px"
-                    title="Tirer les changements de {{ remote.name }} ({{ remote.branch }})">⬇ Pull {{ remote.name }}</button>
-            <form method="post" action="{% url 'git_manager:push_now' %}">
-                {% csrf_token %}
-                <input type="hidden" name="remote_id" value="{{ remote.pk }}">
-                <input type="hidden" name="next" value="{% url 'git_manager:repo_detail' repo.pk %}">
-                <button type="submit" class="btn btn-p"
-                        title="Pousser vers {{ remote.name }}/{{ remote.branch }}">⬆ Push → {{ remote.name }}/{{ remote.branch }}</button>
-            </form>
-            {% endfor %}
-            <a href="{% url 'git_manager:repos' %}" class="btn btn-s">← Dépôts</a>
+            <a href="{% url 'git_manager:monitors' %}" class="btn btn-s" title="Vérifier tous les remotes"><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg> Vérifier</a>
+            <a href="{% url 'git_manager:repos' %}" class="btn btn-s"><svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg> Dépôts</a>
         </div>
     </div>
 </div>
@@ -46,8 +30,9 @@
 
     <!-- Historique Git local -->
     <div class="card">
-        <div class="card-title">◷ Historique Git (10 derniers commits)</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg> Historique Git (10 derniers commits)</div>
         {% if git_log %}
+        <div class="table-wrap">
         <table class="table">
             <thead><tr><th>Hash</th><th>Message</th><th>Auteur</th><th>Date</th></tr></thead>
             <tbody>
@@ -61,6 +46,7 @@
             {% endfor %}
             </tbody>
         </table>
+        </div>
         {% elif is_git %}
         <p class="muted">Aucun commit.</p>
         {% else %}
@@ -72,11 +58,15 @@
     <div>
         <!-- Statut git -->
         <div class="card">
-            <div class="card-title">◎ Statut</div>
+            <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-status"></use></svg> Statut</div>
             {% if git_status and git_status.stdout %}
+            <p class="muted" style="font-size:.75rem;margin-bottom:6px">
+                {% if git_changes %}<span class="stat stat-warn"><svg class="icon" aria-hidden="true"><use href="#i-warn"></use></svg> {{ git_changes }} fichier(s) modifié(s)</span>
+                {% else %}<span class="stat stat-ok"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> Répertoire propre</span>{% endif %}
+            </p>
             <pre class="code" style="max-height:100px;overflow-y:auto;font-size:.7rem">{{ git_status.stdout }}</pre>
             {% elif is_git %}
-            <p class="muted">✓ Répertoire propre</p>
+            <p class="muted"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> Répertoire propre</p>
             {% else %}
             <p class="muted">—</p>
             {% endif %}
@@ -85,12 +75,23 @@
         <!-- Remotes configurés -->
         <div class="card">
             <div class="card-title" style="justify-content:space-between">
-                <span>⇄ Remotes ({{ remotes|length }})</span>
-                <a href="{% url 'git_manager:remotes' %}" class="btn btn-s" style="padding:3px 8px;font-size:.7rem">＋ Gérer</a>
+                <span><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg> Remotes ({{ remotes|length }})</span>
+                <a href="{% url 'git_manager:remotes' %}" class="btn btn-s" style="padding:3px 8px;font-size:.7rem"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Gérer</a>
             </div>
+
+            <div class="stat-strip">
+                <span class="stat stat-ok"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> {{ remote_stats.ok }} OK</span>
+                <span class="stat stat-error"><svg class="icon" aria-hidden="true"><use href="#i-warn"></use></svg> {{ remote_stats.error }} erreur(s)</span>
+                <span class="stat stat-warn"><svg class="icon" aria-hidden="true"><use href="#i-up"></use></svg> {{ remote_stats.ahead }} en avance</span>
+                <span class="stat stat-warn"><svg class="icon" aria-hidden="true"><use href="#i-down"></use></svg> {{ remote_stats.behind }} en retard</span>
+                {% if remote_stats.diverged %}<span class="stat stat-error"><svg class="icon" aria-hidden="true"><use href="#i-warn"></use></svg> {{ remote_stats.diverged }} divergé(s)</span>{% endif %}
+                {% if remote_stats.unknown %}<span class="stat"><svg class="icon" aria-hidden="true"><use href="#i-status"></use></svg> {{ remote_stats.unknown }} inconnu(s)</span>{% endif %}
+            </div>
+
             {% if remotes %}
+            <div class="table-wrap">
             <table class="table">
-                <thead><tr><th>Nom</th><th>URL</th><th>Branche</th><th>État</th><th>Clé</th><th></th></tr></thead>
+                <thead><tr><th>Nom</th><th>URL</th><th>Branche</th><th>État</th><th>Clé</th><th>Actions</th></tr></thead>
                 <tbody>
                 {% for remote in remotes %}
                 <tr>
@@ -101,22 +102,41 @@
                         {% if remote.monitor %}
                         <span class="badge {% if remote.monitor.status == 'ok' %}bs{% elif remote.monitor.status == 'error' %}be{% else %}bw{% endif %}"
                               title="{% if remote.monitor.last_check %}Vérifié le {{ remote.monitor.last_check|date:'d/m H:i' }}{% else %}Jamais vérifié{% endif %}{% if remote.monitor.last_error %} — {{ remote.monitor.last_error|truncatechars:100 }}{% endif %}">
+                            {% if remote.monitor.status == 'ok' %}<svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>{% elif remote.monitor.status == 'error' %}<svg class="icon" aria-hidden="true"><use href="#i-warn"></use></svg>{% endif %}
                             {{ remote.monitor.get_status_display }}{% if remote.monitor.status == 'ahead' or remote.monitor.status == 'behind' or remote.monitor.status == 'diverged' %} ↑{{ remote.monitor.commits_ahead }} ↓{{ remote.monitor.commits_behind }}{% endif %}
                         </span>
                         {% else %}
                         <span class="badge bw" title="Aucune vérification enregistrée">—</span>
                         {% endif %}
                     </td>
-                    <td>{% if remote.ssh_key %}<span class="badge bs" style="font-size:.62rem">🔑 {{ remote.ssh_key.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td>{% if remote.ssh_key %}<span class="badge bs" style="font-size:.62rem"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> {{ remote.ssh_key.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
                     <td>
-                        <div style="display:flex;gap:4px">
+                        <div class="action-group">
                             <button type="button" data-remote-action="test" data-pk="{{ remote.pk }}"
-                                    data-name="{{ remote.name }}" data-label="⚡"
-                                    class="btn btn-s" id="tb-{{ remote.pk }}" style="padding:2px 7px;font-size:.7rem"
+                                    data-name="{{ remote.name }}" data-label="Test" class="btn btn-s"
+                                    id="tb-{{ remote.pk }}" style="padding:2px 7px;font-size:.7rem"
                                     title="Tester la connexion SSH de {{ remote.name }}"
-                                    aria-label="Tester la connexion SSH de {{ remote.name }}">⚡</button>
+                                    aria-label="Tester la connexion SSH de {{ remote.name }}"><svg class="icon" aria-hidden="true"><use href="#i-test"></use></svg></button>
+                            <button type="button" data-remote-action="fetch" data-pk="{{ remote.pk }}"
+                                    data-name="{{ remote.name }}" data-label="Fetch" class="btn btn-s"
+                                    style="padding:2px 7px;font-size:.7rem"
+                                    title="Récupérer les changements de {{ remote.name }}"
+                                    aria-label="Fetch {{ remote.name }}"><svg class="icon" aria-hidden="true"><use href="#i-fetch"></use></svg></button>
+                            <button type="button" data-remote-action="pull" data-pk="{{ remote.pk }}"
+                                    data-name="{{ remote.name }}" data-label="Pull" class="btn btn-s"
+                                    style="padding:2px 7px;font-size:.7rem"
+                                    title="Tirer les changements de {{ remote.name }} ({{ remote.branch }})"
+                                    aria-label="Pull {{ remote.name }}"><svg class="icon" aria-hidden="true"><use href="#i-pull"></use></svg></button>
+                            <form method="post" action="{% url 'git_manager:push_now' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="remote_id" value="{{ remote.pk }}">
+                                <input type="hidden" name="next" value="{% url 'git_manager:repo_detail' repo.pk %}">
+                                <button type="submit" class="btn btn-p" style="padding:2px 7px;font-size:.7rem"
+                                        title="Pousser vers {{ remote.name }}/{{ remote.branch }}"
+                                        aria-label="Push vers {{ remote.name }}"><svg class="icon" aria-hidden="true"><use href="#i-push"></use></svg></button>
+                            </form>
                             <a href="{% url 'git_manager:edit_remote' remote.pk %}" class="btn btn-w" style="padding:2px 7px;font-size:.7rem"
-                               title="Modifier {{ remote.name }}" aria-label="Modifier {{ remote.name }}">✏</a>
+                               title="Modifier {{ remote.name }}" aria-label="Modifier {{ remote.name }}"><svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg></a>
                         </div>
                         <div id="tr-{{ remote.pk }}" style="display:none;margin-top:4px">
                             <pre class="code" id="to-{{ remote.pk }}" style="font-size:.65rem;max-height:40px;overflow-y:auto"></pre>
@@ -126,6 +146,7 @@
                 {% endfor %}
                 </tbody>
             </table>
+            </div>
             {% else %}
             <p class="muted">Aucun remote. <a href="{% url 'git_manager:remotes' %}" style="color:var(--accent2)">En ajouter →</a></p>
             {% endif %}
@@ -138,8 +159,8 @@
 {% if is_git %}
 <div class="card">
     <div class="card-title" style="justify-content:space-between">
-        <span>📁 Arborescence</span>
-        <span class="muted" style="font-size:.65rem;cursor:pointer" onclick="loadTree({{ repo.pk }}, '.')">⟳ Recharger</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg> Arborescence</span>
+        <button type="button" class="btn btn-s" style="padding:3px 8px;font-size:.7rem" onclick="loadTree({{ repo.pk }}, '.')"><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg> Recharger</button>
     </div>
     <div id="git-tree" class="tree" data-pk="{{ repo.pk }}">
         <div class="tree-loader">Chargement…</div>
@@ -150,7 +171,8 @@
 <!-- Branches distantes -->
 {% if remote_branches %}
 <div class="card">
-    <div class="card-title">☁ Branches distantes ({{ remote_branches|length }})</div>
+    <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg> Branches distantes ({{ remote_branches|length }})</div>
+    <div class="table-wrap">
     <table class="table">
         <thead><tr><th>Remote</th><th>Branche</th><th>Hash</th><th>Message</th></tr></thead>
         <tbody>
@@ -164,19 +186,21 @@
         {% endfor %}
         </tbody>
     </table>
+    </div>
 </div>
 {% endif %}
 
 <!-- Logs d'actions pour ce dépôt -->
 <div class="card">
     <div class="card-title" style="justify-content:space-between">
-        <span>≡ Historique des actions ({% if push_logs_total > 20 %}20 dernières sur {{ push_logs_total }}{% else %}{{ push_logs|length }}{% endif %})</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg> Historique des actions ({% if push_logs_total > 20 %}20 dernières sur {{ push_logs_total }}{% else %}{{ push_logs|length }}{% endif %})</span>
         <div style="display:flex;align-items:center;gap:7px">
             <button type="button" onclick="toggleAllPushLogDetails(true)" class="btn btn-s" style="padding:3px 8px;font-size:.7rem">Tout déplier</button>
             <a href="{% url 'git_manager:logs' %}?repo={{ repo.pk }}" class="btn btn-s" style="padding:3px 8px;font-size:.7rem">Tout voir</a>
         </div>
     </div>
     {% if push_logs %}
+    <div class="table-wrap">
     <table class="table">
         <thead><tr><th>Action</th><th>Status</th><th>Remote</th><th>Branche</th><th>Commit</th><th>Message</th><th>Déclenché</th><th>Date</th></tr></thead>
         <tbody>
@@ -202,6 +226,7 @@
         {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}
     <p class="muted">Aucun push effectué pour ce dépôt.</p>
     {% endif %}
@@ -210,33 +235,35 @@
 <!-- Config SSH locale — auto-remplie -->
 <div class="card">
     <div class="card-title" style="justify-content:space-between">
-        <span>💻 Config SSH locale — Pousser depuis votre machine</span>
-        <div style="display:flex;gap:7px;align-items:center">
-            <span class="muted" style="font-size:.72rem">Serveur détecté : <strong style="color:var(--accent2)">{{ server_ip }}:{{ ssh_port }}</strong></span>
-        </div>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Config SSH locale — Pousser depuis votre machine</span>
+        <span class="muted" style="font-size:.72rem">Serveur détecté : <strong style="color:var(--accent2)">{{ server_ip }}:{{ ssh_port }}</strong></span>
     </div>
 
-    <div style="display:flex;gap:8px;align-items:center;font-size:.8rem;margin-bottom:16px;flex-wrap:wrap">
-        <span style="color:var(--text)">💻 Votre machine</span>
+    <div style="display:flex;gap:8px;align-items:center;font-size:.8rem;margin:12px 0;flex-wrap:wrap">
+        <span style="color:var(--text);display:inline-flex;align-items:center;gap:5px"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Votre machine</span>
         <span class="muted">── git push relay ──▶</span>
-        <span style="color:var(--accent2)">🐳 {{ server_ip }}:{{ ssh_port }}</span>
+        <span style="color:var(--accent2);display:inline-flex;align-items:center;gap:5px"><svg class="icon" aria-hidden="true"><use href="#i-docker"></use></svg> {{ server_ip }}:{{ ssh_port }}</span>
         <span class="muted">── git push ──▶</span>
-        <span style="color:var(--accent)">🐙 GitHub/GitLab</span>
+        <span style="color:var(--accent);display:inline-flex;align-items:center;gap:5px"><svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg> GitHub/GitLab</span>
     </div>
 
-    <!-- Toutes les commandes SSH en un bloc -->
-    <div style="margin-top:16px">
-        <pre class="code" id="ssh-all-commands"># ① Générer la clé locale
+    <div class="tabs" data-tabs="ssh-install" role="tablist">
+        <button type="button" class="tab active" data-tabs="ssh-install" data-tab="docker" role="tab" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-docker"></use></svg> Docker</button>
+        <button type="button" class="tab" data-tabs="ssh-install" data-tab="kubectl" role="tab" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-kubectl"></use></svg> kubectl</button>
+    </div>
+
+    <div class="tab-panel active" data-tabs="ssh-install" data-panel="docker">
+        <pre class="code" id="ssh-cmd-docker"># 1) Générer la clé locale
 ssh-keygen -t ed25519 -C "relay-{{ repo.name }}" \
   -f ~/.ssh/relay_{{ repo.name|lower }} -N ""
 cat ~/.ssh/relay_{{ repo.name|lower }}.pub
 
-# ② Autoriser la clé sur le relai
+# 2) Autoriser la clé sur le relai (Docker)
 docker exec -it git_manager bash -c \
   "echo 'VOTRE_CLE_PUB' >> /root/.ssh/authorized_keys && \
   chmod 600 /root/.ssh/authorized_keys"
 
-# ③ ~/.ssh/config
+# 3) ~/.ssh/config
 Host relay-{{ repo.name|lower }}
   HostName {{ server_ip }}
   Port {{ ssh_port }}
@@ -244,24 +271,50 @@ Host relay-{{ repo.name|lower }}
   IdentityFile ~/.ssh/relay_{{ repo.name|lower }}
   IdentitiesOnly yes
 
-# ④ Remote + push
+# 4) Remote + push
 git remote add relay ssh://root@{{ server_ip }}:{{ ssh_port }}{{ repo.path }}
 git push relay {{ branch|default:'HEAD' }}</pre>
-        <button type="button" onclick="copyAll(event)" class="btn btn-p" style="margin-top:8px">📋 Copier toutes les commandes</button>
     </div>
+
+    <div class="tab-panel" data-tabs="ssh-install" data-panel="kubectl">
+        <pre class="code" id="ssh-cmd-kubectl"># 1) Générer la clé locale
+ssh-keygen -t ed25519 -C "relay-{{ repo.name }}" \
+  -f ~/.ssh/relay_{{ repo.name|lower }} -N ""
+cat ~/.ssh/relay_{{ repo.name|lower }}.pub
+
+# 2) Autoriser la clé sur le relai (Kubernetes)
+kubectl -n git-manager exec deploy/git-manager -- sh -c \
+  "echo 'VOTRE_CLE_PUB' >> /root/.ssh/authorized_keys && \
+  chmod 600 /root/.ssh/authorized_keys"
+
+# 3) ~/.ssh/config
+Host relay-{{ repo.name|lower }}
+  HostName {{ server_ip }}
+  Port {{ ssh_port }}
+  User root
+  IdentityFile ~/.ssh/relay_{{ repo.name|lower }}
+  IdentitiesOnly yes
+
+# 4) Remote + push
+git remote add relay ssh://root@{{ server_ip }}:{{ ssh_port }}{{ repo.path }}
+git push relay {{ branch|default:'HEAD' }}</pre>
+    </div>
+
+    <button type="button" onclick="copyVisibleCode(event)" class="btn btn-p" style="margin-top:8px"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg> Copier les commandes actives</button>
 </div>
 
-
-
 <script>
-function copyAll(event) {
-    const txt = document.getElementById('ssh-all-commands').textContent;
-    navigator.clipboard.writeText(txt).then(() => {
-        const btn = event.currentTarget;
-        const label = btn.textContent;
-        btn.textContent = '✅ Copié!';
-        setTimeout(() => { btn.textContent = label; }, 2000);
-    }).catch(() => showToast('❌ Copie impossible', 'error'));
+function copyVisibleCode(event) {
+    var btn = event.currentTarget;
+    var panel = document.querySelector('.tab-panel.active pre');
+    if (!panel) { showToast('Aucune commande active', 'error'); return; }
+    var originalHTML = btn.innerHTML;
+    navigator.clipboard.writeText(panel.textContent).then(function() {
+        btn.innerHTML = svgIcon('check-circle') + ' Copié !';
+        setTimeout(function() { btn.innerHTML = originalHTML; }, 2000);
+    }).catch(function() {
+        showToast('Copie impossible', 'error');
+    });
 }
 </script>
 {% endblock %}

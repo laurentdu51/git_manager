@@ -3,15 +3,16 @@
 {% block page_title %}Historique des Actions{% endblock %}
 {% block content %}
 <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
-    <button type="button" onclick="toggleAllPushLogDetails(true)" class="btn btn-s" style="padding:3px 8px;font-size:.75rem">Tout déplier</button>
+    <button type="button" onclick="toggleAllPushLogDetails(true)" class="btn btn-s" style="padding:3px 8px;font-size:.75rem"><svg class="icon" aria-hidden="true"><use href="#i-down"></use></svg> Tout déplier</button>
     <a href="{% url 'git_manager:logs' %}" class="btn {% if not status_filter %}btn-p{% else %}btn-s{% endif %}">Tous</a>
-    <a href="?status=success" class="btn {% if status_filter == 'success' %}btn-p{% else %}btn-s{% endif %}">✅ Succès</a>
-    <a href="?status=error" class="btn {% if status_filter == 'error' %}btn-p{% else %}btn-s{% endif %}">❌ Erreurs</a>
-    <a href="?status=pending" class="btn {% if status_filter == 'pending' %}btn-p{% else %}btn-s{% endif %}">⏳ En cours</a>
+    <a href="?status=success" class="btn {% if status_filter == 'success' %}btn-p{% else %}btn-s{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> Succès</a>
+    <a href="?status=error" class="btn {% if status_filter == 'error' %}btn-p{% else %}btn-s{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-close-circle"></use></svg> Erreurs</a>
+    <a href="?status=pending" class="btn {% if status_filter == 'pending' %}btn-p{% else %}btn-s{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> En cours</a>
 </div>
 <div class="card">
-    <div class="card-title">≡ Logs ({{ logs|length }})</div>
+    <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg> Logs ({{ logs|length }})</div>
     {% if logs %}
+    <div class="table-wrap">
     <table class="table">
         <thead><tr><th>Action</th><th>Status</th><th>Dépôt</th><th>Remote</th><th>Branche</th><th>Commit</th><th>Message</th><th>Date</th></tr></thead>
         <tbody>
@@ -37,6 +38,7 @@
         {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}<p class="muted">Aucun log{% if status_filter %} avec ce filtre{% endif %}.</p>{% endif %}
 </div>
 {% endblock %}

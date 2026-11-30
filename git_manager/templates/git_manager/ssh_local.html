@@ -5,22 +5,22 @@
 
 <div class="card">
     <div class="card-title" style="justify-content:space-between">
-        <span>💻 Connexion locale → Relai → GitHub</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Connexion locale → Relai → GitHub</span>
         <span class="muted" style="font-size:.75rem">Serveur : <strong style="color:var(--accent2)">{{ server_ip }}:{{ ssh_port }}</strong></span>
     </div>
     <div style="margin-top:10px;display:flex;gap:10px;align-items:center;font-size:.82rem;flex-wrap:wrap">
-        <span style="color:var(--text)">💻 Votre machine</span>
+        <span style="color:var(--text)"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Votre machine</span>
         <span class="muted">── git push relay ──▶</span>
-        <span style="color:var(--accent2)">🐳 {{ server_ip }}:{{ ssh_port }}</span>
+        <span style="color:var(--accent2)"><svg class="icon" aria-hidden="true"><use href="#i-docker"></use></svg> {{ server_ip }}:{{ ssh_port }}</span>
         <span class="muted">── git push ──▶</span>
-        <span style="color:var(--accent)">🐙 GitHub/GitLab</span>
+        <span style="color:var(--accent)"><svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg> GitHub/GitLab</span>
     </div>
 </div>
 
 {% if not ssh_enabled %}
 <div class="card" style="border-color:rgba(251,146,60,.3)">
     <div style="display:flex;align-items:center;gap:10px">
-        <span style="font-size:1.3rem">⚠️</span>
+        <svg class="icon icon-lg" style="color:var(--warn)" aria-hidden="true"><use href="#i-warn"></use></svg>
         <div>
             <strong>Serveur SSH désactivé</strong>
             <p class="muted" style="font-size:.78rem;margin-top:3px">
@@ -35,27 +35,27 @@
 <!-- Stats card: clé publique + test -->
 <div class="g2">
     <div class="card">
-        <div class="card-title">🔑 Clé publique du relai</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> Clé publique du relai</div>
         {% if public_key %}
         <pre class="code" id="relay-pubkey" style="font-size:.68rem;word-break:break-all;white-space:pre-wrap">{{ public_key }}</pre>
-        <button onclick="copyEl('relay-pubkey')" class="btn btn-s" style="margin-top:7px;padding:3px 9px;font-size:.72rem">📋 Copier la clé</button>
+        <button onclick="copyEl('relay-pubkey', this)" class="btn btn-s" style="margin-top:7px;padding:3px 9px;font-size:.72rem"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg> Copier la clé</button>
         <p class="muted" style="margin-top:6px;font-size:.72rem">
             Ajoutez cette clé sur GitHub → Settings → SSH and GPG keys
         </p>
         {% else %}
         <p class="muted">Aucune clé générée.</p>
-        <a href="{% url 'git_manager:ssh' %}" class="btn btn-p" style="margin-top:6px">🔑 Générer une clé</a>
+        <a href="{% url 'git_manager:ssh' %}" class="btn btn-p" style="margin-top:6px"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> Générer une clé</a>
         {% endif %}
     </div>
 
     <div class="card">
-        <div class="card-title">🔌 Test de connexion</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg> Test de connexion</div>
         <div class="fg">
             <label class="fl">Hôte</label>
             <input type="text" id="test-host" class="fi" value="{{ server_ip }}" style="font-size:.75rem">
         </div>
         <button onclick="testSshConnection()" class="btn btn-p" id="test-btn">
-            ▶ Tester la connexion SSH
+            <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg> Tester la connexion SSH
         </button>
         <div id="test-result" style="margin-top:8px"></div>
     </div>
@@ -64,7 +64,7 @@
 <!-- Étapes -->
 <div class="g2">
     <div class="card">
-        <div class="card-title">① Générer une clé SSH locale</div>
+        <div class="card-title">01 — Générer une clé SSH locale</div>
         <p class="muted" style="font-size:.75rem;margin-bottom:6px">Sur votre machine, pas sur le relai :</p>
         <pre class="code">ssh-keygen -t ed25519 -C "relay-local" \
   -f ~/.ssh/git_relay -N ""
@@ -73,35 +73,35 @@ cat ~/.ssh/git_relay.pub</pre>
     </div>
 
     <div class="card">
-        <div class="card-title">② Autoriser la clé sur le relai</div>
+        <div class="card-title">02 — Autoriser la clé sur le relai</div>
         <p class="muted" style="margin-bottom:6px;font-size:.8rem">Collez votre clé publique :</p>
         <textarea id="global-pubkey" class="fi" rows="2"
             placeholder="ssh-ed25519 AAAA..."
             style="font-size:.7rem;resize:vertical;margin-bottom:6px"></textarea>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button onclick="authorizeKey()" class="btn btn-p" id="auth-btn" style="padding:4px 12px;font-size:.75rem">
-                ✅ Autoriser sur le relai
+                <svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> Autoriser sur le relai
             </button>
-            <button onclick="copyEl('global-pubkey')" class="btn btn-s" style="padding:3px 9px;font-size:.72rem">📋 Copier la clé</button>
+            <button onclick="copyEl('global-pubkey', this)" class="btn btn-s" style="padding:3px 9px;font-size:.72rem"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg> Copier la clé</button>
         </div>
         <div id="auth-result" style="margin-top:6px"></div>
     </div>
 
     <div class="card">
-        <div class="card-title">③ Config ~/.ssh/config locale</div>
+        <div class="card-title">03 — Config ~/.ssh/config locale</div>
         <pre class="code" id="local-ssh-config">Host git-relay
   HostName {{ server_ip }}
   Port {{ ssh_port }}
   User root
   IdentityFile ~/.ssh/git_relay
   IdentitiesOnly yes</pre>
-        <button onclick="copyEl('local-ssh-config')" class="btn btn-s" style="margin-top:7px;padding:3px 9px;font-size:.72rem">📋 Copier</button>
+        <button onclick="copyEl('local-ssh-config', this)" class="btn btn-s" style="margin-top:7px;padding:3px 9px;font-size:.72rem"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg> Copier</button>
     </div>
 
     <div class="card">
-        <div class="card-title">④ Connexion rapide (one-liner)</div>
+        <div class="card-title">04 — Connexion rapide (one-liner)</div>
         <pre class="code" id="quick-ssh" style="font-size:.72rem">{{ ssh_command }}</pre>
-        <button onclick="copyEl('quick-ssh')" class="btn btn-s" style="margin-top:7px;padding:3px 9px;font-size:.72rem">📋 Copier</button>
+        <button onclick="copyEl('quick-ssh', this)" class="btn btn-s" style="margin-top:7px;padding:3px 9px;font-size:.72rem"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg> Copier</button>
         <p class="muted" style="margin-top:6px;font-size:.72rem">
             Testez la connexion : <code style="color:var(--accent2)">ssh -p {{ ssh_port }} root@{{ server_ip }} "hostname"</code>
         </p>
@@ -111,11 +111,12 @@ cat ~/.ssh/git_relay.pub</pre>
 <!-- Clés autorisées sur le relai -->
 <div class="card">
     <div class="card-title" style="justify-content:space-between">
-        <span>🔑 Clés autorisées sur le relai</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> Clés autorisées sur le relai</span>
         <span class="muted" style="font-size:.72rem" id="auth-count">{{ authorized_keys|length }} clé(s)</span>
     </div>
     <div id="authorized-keys-list">
         {% if authorized_keys %}
+        <div class="table-wrap">
         <table class="table">
             <thead><tr><th>Type</th><th>Empreinte</th><th>Commentaire</th><th></th></tr></thead>
             <tbody>
@@ -125,29 +126,30 @@ cat ~/.ssh/git_relay.pub</pre>
                 <td><code style="font-size:.68rem;word-break:break-all">{{ k.key_hash }}</code></td>
                 <td><span class="muted" style="font-size:.75rem">{{ k.comment|default:"—" }}</span></td>
                 <td>
-                    <button onclick="removeAuthorizedKey({{ k.index }})" class="btn btn-s" style="padding:2px 7px;font-size:.68rem;color:var(--danger)">✕</button>
+                    <button onclick="removeAuthorizedKey({{ k.index }})" class="btn btn-s" style="padding:2px 7px;font-size:.68rem;color:var(--danger)" aria-label="Révoquer"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button>
                 </td>
             </tr>
             {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <p class="muted" style="font-size:.78rem">Aucune clé autorisée pour le moment.</p>
         {% endif %}
     </div>
-    <button onclick="refreshAuthorizedKeys()" class="btn btn-s" style="margin-top:6px;padding:3px 8px;font-size:.7rem">🔄 Actualiser</button>
+    <button onclick="refreshAuthorizedKeys()" class="btn btn-s" style="margin-top:6px;padding:3px 8px;font-size:.7rem"><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg> Actualiser</button>
 </div>
 
 <!-- Commandes par dépôt -->
 <div class="card">
-    <div class="card-title">⑤ Commandes par dépôt</div>
+    <div class="card-title">05 — Commandes par dépôt</div>
     {% if repos %}
     <div style="display:flex;flex-direction:column;gap:12px">
         {% for repo in repos %}
         <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden">
             <div style="background:var(--surface2);padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
-                <span style="font-weight:600;font-size:.85rem">◻ {{ repo.name }}</span>
-                <a href="{% url 'git_manager:repo_detail' repo.pk %}" class="btn btn-s" style="padding:3px 8px;font-size:.7rem">🔍 Fiche →</a>
+                <span style="font-weight:600;font-size:.85rem"><svg class="icon" aria-hidden="true"><use href="#i-repo"></use></svg> {{ repo.name }}</span>
+                <a href="{% url 'git_manager:repo_detail' repo.pk %}" class="btn btn-s" style="padding:3px 8px;font-size:.7rem"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg> Fiche →</a>
             </div>
             <div style="padding:12px 14px">
                 <p class="muted" style="font-size:.74rem;margin-bottom:5px">{{ repo.path }}</p>
@@ -160,7 +162,7 @@ cat ~/.ssh/git_relay.pub</pre>
                 <pre class="code" id="repo-cmd-{{ repo.pk }}" style="font-size:.72rem">cd /votre/projet/local
 git remote add relay ssh://root@{{ server_ip }}:{{ ssh_port }}{{ repo.path }}
 git push relay main</pre>
-                <button onclick="copyEl('repo-cmd-{{ repo.pk }}')" class="btn btn-s" style="margin-top:6px;padding:3px 9px;font-size:.72rem">📋 Copier</button>
+                <button onclick="copyEl('repo-cmd-{{ repo.pk }}', this)" class="btn btn-s" style="margin-top:6px;padding:3px 9px;font-size:.72rem"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg> Copier</button>
             </div>
         </div>
         {% endfor %}
@@ -173,8 +175,9 @@ git push relay main</pre>
 <!-- Clés SSH du relai + rsync -->
 <div class="g2">
     <div class="card">
-        <div class="card-title">🔑 Clés SSH sur ce relai</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> Clés SSH sur ce relai</div>
         {% if ssh_keys %}
+        <div class="table-wrap">
         <table class="table">
             <thead><tr><th>Nom</th><th>Empreinte</th></tr></thead>
             <tbody>
@@ -186,31 +189,54 @@ git push relay main</pre>
             {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <p class="muted">Aucune clé.</p>
         {% endif %}
-        <a href="{% url 'git_manager:ssh' %}" class="btn btn-s" style="margin-top:6px;padding:3px 8px;font-size:.7rem">🔑 Gérer les clés</a>
+        <a href="{% url 'git_manager:ssh' %}" class="btn btn-s" style="margin-top:6px;padding:3px 8px;font-size:.7rem"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> Gérer les clés</a>
     </div>
 
     <div class="card">
-        <div class="card-title">📦 rsync / scp (fichiers)</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg> rsync / scp (fichiers)</div>
         <p class="muted" style="font-size:.73rem;margin-bottom:6px">Copier des fichiers via le relai :</p>
         <pre class="code" id="rsync-cmd" style="font-size:.68rem">rsync -avz -e "ssh -p {{ ssh_port }}" \
   ./mon-dossier/ \
   root@{{ server_ip }}:/repos/mon-projet/</pre>
-        <button onclick="copyEl('rsync-cmd')" class="btn btn-s" style="margin-top:6px;padding:3px 9px;font-size:.72rem">📋 Copier</button>
+        <button onclick="copyEl('rsync-cmd', this)" class="btn btn-s" style="margin-top:6px;padding:3px 9px;font-size:.72rem"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg> Copier</button>
     </div>
 </div>
 
 <script>
-function copyEl(id) {
+const icon = (name) => '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
+
+function copyEl(id, btn) {
     const text = document.getElementById(id).textContent;
-    navigator.clipboard.writeText(text).then(() => {
-        const btn = event.target;
-        const orig = btn.textContent;
-        btn.textContent = '✅ Copié!';
-        setTimeout(() => btn.textContent = orig, 2000);
-    });
+    const done = () => {
+        if (!btn) return;
+        const orig = btn.innerHTML;
+        btn.innerHTML = icon('check-circle') + ' Copié !';
+        setTimeout(() => btn.innerHTML = orig, 2000);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+        fallbackCopy(text, done);
+    }
+}
+function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch(e) {}
+    ta.remove();
+    done();
+}
+function msg(target, kind, text) {
+    const el = document.getElementById(target);
+    el.innerHTML = '<div class="msg msg-' + kind + '">' + icon(kind === 'msg-success' ? 'check-circle' : 'close-circle') + '</div>';
+    el.firstChild.appendChild(document.createTextNode(' ' + text));
 }
 
 function updateRepoCmd(pk, branch) {
@@ -227,16 +253,15 @@ function updateRepoCmd(pk, branch) {
 function authorizeKey() {
     const pubkey = document.getElementById('global-pubkey').value.trim();
     const btn = document.getElementById('auth-btn');
-    const result = document.getElementById('auth-result');
 
     if (!pubkey) {
-        result.innerHTML = '<div class="msg msg-error" style="font-size:.78rem">❌ Collez d\'abord votre clé publique.</div>';
+        msg('auth-result', 'msg-error', "Collez d'abord votre clé publique.");
         return;
     }
 
     btn.disabled = true;
-    btn.textContent = '⏳ Autorisation...';
-    result.innerHTML = '';
+    btn.innerHTML = icon('sync') + ' Autorisation...';
+    document.getElementById('auth-result').innerHTML = '';
 
     fetch('/ssh/authorize/', {
         method: 'POST',
@@ -246,19 +271,17 @@ function authorizeKey() {
         .then(r => r.json())
         .then(data => {
             if (data.success) {
-                result.innerHTML = '<div class="msg msg-success" style="font-size:.78rem">✅ Clé autorisée sur le relai !</div>';
+                msg('auth-result', 'msg-success', 'Clé autorisée sur le relai !');
                 document.getElementById('global-pubkey').value = '';
                 refreshAuthorizedKeys();
             } else {
-                result.innerHTML = '<div class="msg msg-error" style="font-size:.78rem">❌ ' + (data.error || 'Erreur') + '</div>';
+                msg('auth-result', 'msg-error', data.error || 'Erreur');
             }
         })
-        .catch(() => {
-            result.innerHTML = '<div class="msg msg-error" style="font-size:.78rem">❌ Erreur réseau</div>';
-        })
+        .catch(() => msg('auth-result', 'msg-error', 'Erreur réseau'))
         .finally(() => {
             btn.disabled = false;
-            btn.textContent = '✅ Autoriser sur le relai';
+            btn.innerHTML = icon('check-circle') + ' Autoriser sur le relai';
         });
 }
 
@@ -269,24 +292,23 @@ function refreshAuthorizedKeys() {
             if (!data.success) return;
             const keys = data.keys;
             const container = document.getElementById('authorized-keys-list');
-            const countEl = document.getElementById('auth-count');
-            countEl.textContent = keys.length + ' clé(s)';
+            document.getElementById('auth-count').textContent = keys.length + ' clé(s)';
 
             if (keys.length === 0) {
                 container.innerHTML = '<p class="muted" style="font-size:.78rem">Aucune clé autorisée pour le moment.</p>';
                 return;
             }
 
-            let html = '<table class="table"><thead><tr><th>Type</th><th>Empreinte</th><th>Commentaire</th><th></th></tr></thead><tbody>';
+            let html = '<div class="table-wrap"><table class="table"><thead><tr><th>Type</th><th>Empreinte</th><th>Commentaire</th><th></th></tr></thead><tbody>';
             for (const k of keys) {
                 html += '<tr id="auth-row-' + k.index + '">'
                     + '<td><code style="font-size:.7rem">' + escapeHtml(k.key_type) + '</code></td>'
                     + '<td><code style="font-size:.68rem;word-break:break-all">' + escapeHtml(k.key_hash) + '</code></td>'
                     + '<td><span class="muted" style="font-size:.75rem">' + escapeHtml(k.comment || '—') + '</span></td>'
-                    + '<td><button onclick="removeAuthorizedKey(' + k.index + ')" class="btn btn-s" style="padding:2px 7px;font-size:.68rem;color:var(--danger)">✕</button></td>'
+                    + '<td><button onclick="removeAuthorizedKey(' + k.index + ')" class="btn btn-s" style="padding:2px 7px;font-size:.68rem;color:var(--danger)" aria-label="Révoquer">' + icon('trash') + '</button></td>'
                     + '</tr>';
             }
-            html += '</tbody></table>';
+            html += '</tbody></table></div>';
             container.innerHTML = html;
         });
 }
@@ -304,10 +326,10 @@ function removeAuthorizedKey(index) {
             if (data.success) {
                 refreshAuthorizedKeys();
             } else {
-                alert('❌ ' + (data.error || 'Erreur'));
+                alert('Erreur : ' + (data.error || 'inconnue'));
             }
         })
-        .catch(() => alert('❌ Erreur réseau'));
+        .catch(() => alert('Erreur réseau'));
 }
 
 function escapeHtml(str) {
@@ -319,26 +341,23 @@ function escapeHtml(str) {
 function testSshConnection() {
     const host = document.getElementById('test-host').value.trim() || '{{ server_ip }}';
     const btn = document.getElementById('test-btn');
-    const result = document.getElementById('test-result');
     btn.disabled = true;
-    btn.textContent = '⏳ Test en cours...';
-    result.innerHTML = '';
+    btn.innerHTML = icon('sync') + ' Test en cours...';
+    document.getElementById('test-result').innerHTML = '';
 
     fetch('/ssh/test/?host=' + encodeURIComponent(host) + '&name=id_ed25519')
         .then(r => r.json())
         .then(data => {
             if (data.success) {
-                result.innerHTML = '<div class="msg msg-success">✅ Connexion réussie !</div>';
+                msg('test-result', 'msg-success', 'Connexion réussie !');
             } else {
-                result.innerHTML = '<div class="msg msg-error">❌ Échec : ' + (data.error || data.stderr || 'timeout') + '</div>';
+                msg('test-result', 'msg-error', data.error || data.stderr || 'timeout');
             }
         })
-        .catch(err => {
-            result.innerHTML = '<div class="msg msg-error">❌ Erreur réseau</div>';
-        })
+        .catch(() => msg('test-result', 'msg-error', 'Erreur réseau'))
         .finally(() => {
             btn.disabled = false;
-            btn.textContent = '▶ Tester la connexion SSH';
+            btn.innerHTML = icon('play') + ' Tester la connexion SSH';
         });
 }
 </script>

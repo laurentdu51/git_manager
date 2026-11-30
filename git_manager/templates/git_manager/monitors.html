@@ -20,11 +20,11 @@
 
 <div class="g2" style="margin-bottom: 20px;">
     <div class="card">
-        <div class="card-title">🔄 Dernière vérification</div>
-        <button onclick="checkRemotes()" class="btn btn-p" style="margin-top:8px">Vérifier maintenant</button>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg> Dernière vérification</div>
+        <button onclick="checkRemotes()" class="btn btn-p" style="margin-top:8px"><svg class="icon" aria-hidden="true"><use href="#i-test"></use></svg> Vérifier maintenant</button>
     </div>
     <div class="card">
-        <div class="card-title">⚡ Auto-refresh</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> Auto-refresh</div>
         <label class="fc">
             <input type="checkbox" id="autoRefresh" onchange="toggleAutoRefresh()">
             Actualiser toutes les 5 minutes
@@ -35,7 +35,8 @@
 <div id="alerts-container"></div>
 
 <div class="card">
-    <div class="card-title">📊 État des Remotes</div>
+    <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg> État des Remotes</div>
+    <div class="table-wrap">
     <table class="table">
         <thead>
             <tr>
@@ -66,9 +67,11 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </div>
 
 <script>
+const svgIcon = (name) => '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
 let autoRefreshInterval = null;
 
 function checkRemotes() {
@@ -84,8 +87,8 @@ function checkRemotes() {
                 <div class="alert-card alert-${a.status}">
                     <span class="status-badge bs-${a.status}">${a.status}</span>
                     <strong>${a.repo}</strong> / ${a.remote} (${a.branch})
-                    <span style="margin-left:auto">
-                        ↑${a.ahead} ↓${a.behind}
+                    <span style="margin-left:auto;display:inline-flex;align-items:center;gap:7px">
+                        ${svgIcon('up')}${a.ahead} ${svgIcon('down')}${a.behind}
                     </span>
                 </div>
             `).join('');

@@ -75,6 +75,43 @@ class TestReposViews(TestCase):
         self.assertContains(response, '↑2 ↓1')
 
     @patch('git_manager.views.GitService')
+    def test_repo_detail_remote_stats(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.is_git_repo.return_value = True
+        mock_git.return_value = mock_svc
+        r_ok = GitRemote.objects.create(
+            repo=self.repo, name='ok', url='https://example.com/ok.git')
+        r_err = GitRemote.objects.create(
+            repo=self.repo, name='err', url='https://example.com/err.git')
+        RemoteMonitor.objects.create(remote=r_ok, status='ok')
+        RemoteMonitor.objects.create(remote=r_err, status='error')
+
+        response = self.client.get(
+            reverse('git_manager:repo_detail', args=[self.repo.pk]))
+
+        stats = response.context['remote_stats']
+        self.assertEqual(stats['total'], 2)
+        self.assertEqual(stats['ok'], 1)
+        self.assertEqual(stats['error'], 1)
+        self.assertContains(response, '1 OK')
+
+    @patch('git_manager.views.GitService')
+    def test_repo_detail_git_changes_counter(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.is_git_repo.return_value = True
+        mock_svc.get_status.return_value = {
+            'success': True,
+            'stdout': '## main\n M a.txt\n?? b.txt\n',
+        }
+        mock_git.return_value = mock_svc
+
+        response = self.client.get(
+            reverse('git_manager:repo_detail', args=[self.repo.pk]))
+
+        self.assertEqual(response.context['git_changes'], 2)
+        self.assertContains(response, '2 fichier(s) modifié(s)')
+
+    @patch('git_manager.views.GitService')
     def test_repo_detail_log_counter_uses_total(self, mock_git):
         mock_svc = MagicMock()
         mock_svc.is_git_repo.return_value = True

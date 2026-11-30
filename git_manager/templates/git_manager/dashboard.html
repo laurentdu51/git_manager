@@ -22,14 +22,14 @@
     <div class="card-title" style="justify-content:space-between">
         <span>
             <a href="{% url 'git_manager:repo_detail' rd.repo.pk %}" style="color:var(--text);text-decoration:none">
-                ◻ {{ rd.repo.name }}
+                <svg class="icon" aria-hidden="true"><use href="#i-repo"></use></svg> {{ rd.repo.name }}
             </a>
-            {% if rd.is_git %}<span class="badge bs" style="margin-left:6px">git ✓</span>
+            {% if rd.is_git %}<span class="badge bs" style="margin-left:6px"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> git</span>
             {% else %}<span class="badge be" style="margin-left:6px">pas de repo</span>{% endif %}
         </span>
         <div style="display:flex;align-items:center;gap:10px">
             <span class="hash">{{ rd.repo.path }}</span>
-            <a href="{% url 'git_manager:repo_detail' rd.repo.pk %}" class="btn btn-s" style="padding:3px 8px;font-size:.7rem">🔍 Fiche</a>
+            <a href="{% url 'git_manager:repo_detail' rd.repo.pk %}" class="btn btn-s" style="padding:3px 8px;font-size:.7rem"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg> Fiche</a>
         </div>
     </div>
     <div class="g2">
@@ -38,12 +38,12 @@
             <p style="font-size:.81rem;margin-bottom:3px"><span class="hash">{{ rd.last_commit.hash }}</span> <strong style="margin-left:6px">{{ rd.last_commit.message }}</strong></p>
             <p class="muted">{{ rd.last_commit.author }} · {{ rd.last_commit.date }}</p>
             {% endif %}
-            {% if rd.branch %}<p class="muted" style="margin-top:5px">⎇ {{ rd.branch }}</p>{% endif %}
+            {% if rd.branch %}<p class="muted" style="margin-top:5px"><svg class="icon" aria-hidden="true"><use href="#i-branch"></use></svg> {{ rd.branch }}</p>{% endif %}
         </div>
         <div>
             {% if rd.status and rd.status.stdout %}
             <pre class="code" style="max-height:75px;overflow-y:auto;font-size:.68rem">{{ rd.status.stdout }}</pre>
-            {% else %}<p class="muted">✓ Répertoire propre</p>{% endif %}
+            {% else %}<p class="muted"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> Répertoire propre</p>{% endif %}
         </div>
     </div>
     {% if rd.remotes %}
@@ -53,7 +53,7 @@
             {% csrf_token %}
             <input type="hidden" name="remote_id" value="{{ remote.pk }}">
             <input type="hidden" name="next" value="{% url 'git_manager:repo_detail' rd.repo.pk %}">
-            <button type="submit" class="btn btn-p">⬆ {{ rd.repo.name }} → {{ remote.name }}/{{ remote.branch }}</button>
+            <button type="submit" class="btn btn-p"><svg class="icon" aria-hidden="true"><use href="#i-push"></use></svg> {{ rd.repo.name }} → {{ remote.name }}/{{ remote.branch }}</button>
         </form>
         {% endfor %}
     </div>
@@ -67,7 +67,7 @@
 
 <div class="card">
     <div class="card-title" style="justify-content:space-between">
-        <span>≡ Derniers pushs</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg> Derniers pushs</span>
         <a href="{% url 'git_manager:logs' %}" class="btn btn-s" style="padding:3px 8px;font-size:.68rem">Tout voir</a>
     </div>
     {% if recent_logs %}
@@ -117,8 +117,9 @@ function toggleDashboardRefresh() {
 }
 
 function updateCountdown() {
-    document.getElementById('refreshCountdown').textContent =
-        '⟳ Rechargement dans ' + dashboardSecondsLeft + 's';
+    document.getElementById('refreshCountdown').innerHTML =
+        '<svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg> Rechargement dans '
+        + dashboardSecondsLeft + 's';
 }
 </script>
 {% endblock %}

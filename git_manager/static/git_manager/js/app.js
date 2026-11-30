@@ -60,7 +60,9 @@ function renderTree(entries, currentPath, container, pk) {
     for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         var isDir = e.type === 'tree';
-        var icon = isDir ? '📁' : '📄';
+        var icon = isDir
+            ? '<svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>'
+            : '<svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>';
         var cls = isDir ? 'tree-dir' : 'tree-file';
         var sizeStr = '';
         if (e.size && e.size !== '-' && !isDir) {
@@ -68,7 +70,7 @@ function renderTree(entries, currentPath, container, pk) {
         }
         if (isDir) {
             html += '<div class="tree-item ' + cls + '" data-path="' + escapeHtml(e.path) + '">'
-                + '<span class="tree-toggle" onclick="toggleTreeDir(' + pk + ',\'' + escapeJs(e.path) + '\', this)">▶</span> '
+                + '<span class="tree-toggle" onclick="toggleTreeDir(' + pk + ',\'' + escapeJs(e.path) + '\', this)">' + svgIcon('chevron') + '</span> '
                 + icon + ' ' + escapeHtml(e.name) + '</div>';
         } else {
             html += '<div class="tree-item ' + cls + '">'
@@ -86,10 +88,10 @@ function toggleTreeDir(pk, path, toggleEl) {
         parent.classList.remove('tree-open');
         var sub = parent.querySelector('.tree-sub');
         if (sub) sub.remove();
-        toggleEl.textContent = '▶';
+        toggleEl.innerHTML = svgIcon('chevron');
         return;
     }
-    toggleEl.textContent = '▼';
+    toggleEl.innerHTML = svgIcon('chevron-down');
     parent.classList.add('tree-open');
     var sub = document.createElement('div');
     sub.className = 'tree-sub';
@@ -138,6 +140,10 @@ function getCookie(name) {
     return match ? decodeURIComponent(match[2]) : '';
 }
 
+function svgIcon(name) {
+    return '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
+}
+
 function showToast(message, type) {
     var box = document.getElementById('toasts');
     if (!box) {
@@ -148,7 +154,9 @@ function showToast(message, type) {
     }
     var toast = document.createElement('div');
     toast.className = 'toast ' + (type === 'error' ? 'toast-error' : 'toast-success');
-    toast.textContent = message;
+    toast.innerHTML = svgIcon(type === 'error' ? 'close-circle' : 'check-circle')
+        + '<span class="toast-message"></span>';
+    toast.querySelector('.toast-message').textContent = message;
     box.appendChild(toast);
     setTimeout(function() { toast.remove(); }, 4500);
 }
@@ -167,16 +175,16 @@ function showRemoteResult(pk, success, message) {
     if (!details || !output) return;
     details.style.display = 'block';
     output.style.color = success ? 'var(--accent)' : 'var(--danger)';
-    output.textContent = (success ? '✅ ' : '❌ ') + message;
+    output.textContent = message;
 }
 
 async function postRemoteAction(button) {
     var action = button.dataset.remoteAction;
     var pk = button.dataset.pk;
     var name = button.dataset.name;
-    var label = button.dataset.label || button.textContent;
+    var originalHTML = button.innerHTML;
     button.disabled = true;
-    button.textContent = '⏳';
+    button.innerHTML = svgIcon('sync');
     try {
         var response = await fetch('/remotes/' + pk + '/' + action + '/', {
             method: 'POST',
@@ -194,18 +202,18 @@ async function postRemoteAction(button) {
         }
         if (action === 'test') {
             showRemoteResult(pk, true, data.output || 'Connexion OK');
-            showToast('✅ Connexion ' + name + ' OK', 'success');
+            showToast('Connexion ' + name + ' OK', 'success');
         } else {
             var verb = action === 'fetch' ? 'Fetch' : 'Pull';
-            reloadWithToast('✅ ' + verb + ' ' + name + ' réussi', 'success');
+            reloadWithToast(verb + ' ' + name + ' réussi', 'success');
             return;
         }
     } catch (error) {
         var message = error.message || 'Erreur réseau';
         showRemoteResult(pk, false, message);
-        showToast('❌ ' + action + ' ' + name + ' : ' + message, 'error');
+        showToast(action + ' ' + name + ' : ' + message, 'error');
     } finally {
-        button.textContent = label;
+        button.innerHTML = originalHTML;
         button.disabled = false;
     }
 }
@@ -213,6 +221,20 @@ async function postRemoteAction(button) {
 document.addEventListener('click', function(event) {
     var button = event.target.closest('[data-remote-action]');
     if (button) postRemoteAction(button);
+});
+
+// Onglets génériques (Docker / kubectl dans le bloc SSH).
+document.addEventListener('click', function(event) {
+    var tab = event.target.closest('[data-tab]');
+    if (!tab) return;
+    var group = tab.getAttribute('data-tabs');
+    var name = tab.getAttribute('data-tab');
+    document.querySelectorAll('[data-tabs="' + group + '"].tab').forEach(function(el) {
+        el.classList.toggle('active', el === tab);
+    });
+    document.querySelectorAll('[data-tabs="' + group + '"].tab-panel').forEach(function(el) {
+        el.classList.toggle('active', el.getAttribute('data-panel') === name);
+    });
 });
 
 (function() {

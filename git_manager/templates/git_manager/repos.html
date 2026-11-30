@@ -4,27 +4,27 @@
 {% block content %}
 <div class="g2">
     <div class="card">
-        <div class="card-title">＋ Ajouter un dépôt</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Ajouter un dépôt</div>
         <form method="post" action="{% url 'git_manager:add_repo' %}">
             {% csrf_token %}
             <div class="fg"><label class="fl">Nom du projet</label><input type="text" name="name" class="fi" placeholder="mon-site, blog…" required></div>
             <div class="fg"><label class="fl">Chemin local</label><input type="text" name="path" class="fi" placeholder="/app ou /repos/mon-site" required><p class="muted" style="margin-top:3px">Doit contenir un <code style="color:var(--accent2)">.git</code></p></div>
             <div class="fg"><label class="fl">Description</label><input type="text" name="description" class="fi" placeholder="optionnel"></div>
-            <button type="submit" class="btn btn-p">＋ Ajouter</button>
+            <button type="submit" class="btn btn-p"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Ajouter</button>
         </form>
     </div>
     <div class="card">
-        <div class="card-title">✚ Créer un nouveau dépôt</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg> Créer un nouveau dépôt</div>
         <form method="post" action="{% url 'git_manager:create_repo' %}">
             {% csrf_token %}
             <div class="fg"><label class="fl">Nom du projet</label><input type="text" name="name" class="fi" placeholder="mon-site, blog…" required></div>
             <div class="fg"><label class="fl">Chemin local</label><input type="text" name="path" class="fi" placeholder="/repos/mon-site" required><p class="muted" style="margin-top:3px">Le dossier sera créé automatiquement et initialisé en Git.</p></div>
             <div class="fg"><label class="fl">Description</label><input type="text" name="description" class="fi" placeholder="optionnel"></div>
-            <button type="submit" class="btn btn-p">✚ Créer</button>
+            <button type="submit" class="btn btn-p"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Créer</button>
         </form>
     </div>
     <div class="card">
-        <div class="card-title">⬇ Cloner un dépôt distant</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> Cloner un dépôt distant</div>
         <form method="post" action="{% url 'git_manager:clone_repo' %}">
             {% csrf_token %}
             <div class="fg"><label class="fl">URL du dépôt distant</label><input type="text" name="remote_url" class="fi" placeholder="git@github.com:user/projet.git" required></div>
@@ -39,11 +39,11 @@
                 </select>
             </div>
             <div class="fg"><label class="fl">Description</label><input type="text" name="description" class="fi" placeholder="optionnel"></div>
-            <button type="submit" class="btn btn-p">⬇ Cloner</button>
+            <button type="submit" class="btn btn-p"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> Cloner</button>
         </form>
     </div>
     <div class="card">
-        <div class="card-title">ℹ Chemins dans Docker</div>
+        <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> Chemins dans Docker</div>
         <p class="muted" style="margin-bottom:8px;font-size:.8rem">Montez vos dépôts comme volumes :</p>
         <pre class="code">volumes:
   - /mnt/nas/mon-site:/repos/mon-site
@@ -53,8 +53,9 @@
 </div>
 
 <div class="card">
-    <div class="card-title">◻ Dépôts ({{ repos|length }})</div>
+    <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-repo"></use></svg> Dépôts ({{ repos|length }})</div>
     {% if repos %}
+    <div class="table-wrap">
     <table class="table">
         <thead><tr><th>Nom</th><th>Chemin</th><th>Remotes</th><th>Description</th><th>Actions</th></tr></thead>
         <tbody>
@@ -70,9 +71,9 @@
             <td class="muted">{{ repo.description|default:"—" }}</td>
             <td>
                 <div style="display:flex;gap:5px">
-                    <a href="{% url 'git_manager:repo_detail' repo.pk %}" class="btn btn-s" style="padding:3px 8px">🔍 Fiche</a>
+                    <a href="{% url 'git_manager:repo_detail' repo.pk %}" class="btn btn-s" style="padding:3px 8px"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg> Fiche</a>
                     <form method="post" action="{% url 'git_manager:delete_repo' repo.pk %}" onsubmit="return confirm('Supprimer {{ repo.name }} ?')">
-                        {% csrf_token %}<button type="submit" class="btn btn-d" style="padding:3px 8px">✕</button>
+                        {% csrf_token %}<button type="submit" class="btn btn-d" style="padding:3px 8px" aria-label="Supprimer"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button>
                     </form>
                 </div>
             </td>
@@ -80,6 +81,7 @@
         {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}<p class="muted">Aucun dépôt configuré.</p>{% endif %}
 </div>
 {% endblock %}

@@ -9,35 +9,37 @@
     <link rel="stylesheet" href="{% static 'git_manager/css/style.css' %}">
 </head>
 <body>
+{% include "git_manager/icons.html" %}
 <nav class="sidebar">
-    <div class="logo"><h1>⬡ Git Manager</h1><span>Relai multi-repo</span></div>
+    <div class="logo"><h1><svg class="icon icon-lg" aria-hidden="true"><use href="#i-repo"></use></svg> Git Manager</h1><span>Relai multi-repo</span></div>
     <div class="nav">
         <span class="nav-section">Navigation</span>
-        <a href="{% url 'git_manager:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">◈ Dashboard</a>
-        <a href="{% url 'git_manager:repos' %}" class="{% if request.resolver_match.url_name == 'repos' %}active{% endif %}">◻ Dépôts</a>
+        <a href="{% url 'git_manager:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-dashboard"></use></svg> Dashboard</a>
+        <a href="{% url 'git_manager:repos' %}" class="{% if request.resolver_match.url_name == 'repos' %}active{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-repo"></use></svg> Dépôts</a>
         <!-- Sous-liste des dépôts chargée dynamiquement -->
         <div class="nav-sub" id="nav-repos-sub"></div>
-        <a href="{% url 'git_manager:remotes' %}" class="{% if 'remote' in request.resolver_match.url_name %}active{% endif %}">⇄ Remotes</a>
+        <a href="{% url 'git_manager:remotes' %}" class="{% if 'remote' in request.resolver_match.url_name %}active{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-remote"></use></svg> Remotes</a>
+        <a href="{% url 'git_manager:monitors' %}" class="{% if 'monitor' in request.resolver_match.url_name %}active{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg> Surveillance</a>
 
         <span class="nav-section">Logs</span>
-        <a href="{% url 'git_manager:logs' %}" class="{% if request.resolver_match.url_name == 'logs' %}active{% endif %}">≡ Logs pushs</a>
-        <a href="{% url 'git_manager:file_logs' %}" class="{% if request.resolver_match.url_name == 'file_logs' %}active{% endif %}">📄 Logs fichier</a>
+        <a href="{% url 'git_manager:logs' %}" class="{% if request.resolver_match.url_name == 'logs' %}active{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-logs"></use></svg> Logs pushs</a>
+        <a href="{% url 'git_manager:file_logs' %}" class="{% if request.resolver_match.url_name == 'file_logs' %}active{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> Logs fichier</a>
 
         <span class="nav-section">SSH</span>
-        <a href="{% url 'git_manager:ssh' %}" class="{% if request.resolver_match.url_name == 'ssh' %}active{% endif %}">🔑 Clés SSH relai</a>
-        <a href="{% url 'git_manager:ssh_local' %}" class="{% if request.resolver_match.url_name == 'ssh_local' %}active{% endif %}">💻 Config SSH local</a>
+        <a href="{% url 'git_manager:ssh' %}" class="{% if request.resolver_match.url_name == 'ssh' %}active{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> Clés SSH relai</a>
+        <a href="{% url 'git_manager:ssh_local' %}" class="{% if request.resolver_match.url_name == 'ssh_local' %}active{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Config SSH local</a>
     </div>
 </nav>
 <main class="main">
     <div class="topbar">
         <h2>{% block page_title %}{% endblock %}</h2>
         <div style="display:flex;align-items:center;gap:12px">
-            <button onclick="toggleTheme()" class="btn btn-s" style="padding:6px 10px;font-size:1rem" title="Changer de thème">🌗</button>
+            <button onclick="toggleTheme()" class="btn btn-s" style="padding:6px 10px" title="Changer de thème" aria-label="Changer de thème"><svg class="icon" aria-hidden="true"><use href="#i-theme"></use></svg></button>
             <span class="muted">Git Manager v2</span>
         </div>
     </div>
     <div class="content">
-        {% if messages %}<div class="msgs">{% for m in messages %}<div class="msg msg-{{ m.tags }}">{% if m.tags == 'success' %}✅{% else %}❌{% endif %} {{ m }}</div>{% endfor %}</div>{% endif %}
+        {% if messages %}<div class="msgs">{% for m in messages %}<div class="msg msg-{{ m.tags }}"><svg class="icon" aria-hidden="true"><use href="#i-{% if m.tags == 'success' %}check-circle{% else %}close-circle{% endif %}"></use></svg> {{ m }}</div>{% endfor %}</div>{% endif %}
         {% block content %}{% endblock %}
     </div>
 </main>
