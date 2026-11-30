@@ -69,8 +69,8 @@ function renderTree(entries, currentPath, container, pk) {
             sizeStr = ' <span class="tree-size">' + formatSize(parseInt(e.size, 10)) + '</span>';
         }
         if (isDir) {
-            html += '<div class="tree-item ' + cls + '" data-path="' + escapeHtml(e.path) + '">'
-                + '<span class="tree-toggle" onclick="toggleTreeDir(' + pk + ',\'' + escapeJs(e.path) + '\', this)">' + svgIcon('chevron') + '</span> '
+            html += '<div class="tree-item ' + cls + '" data-path="' + escapeHtml(e.path) + '" onclick="toggleTreeDir(' + pk + ',\'' + escapeJs(e.path) + '\', this)">'
+                + '<span class="tree-toggle">' + svgIcon('chevron') + '</span> '
                 + icon + ' ' + escapeHtml(e.name) + '</div>';
         } else {
             html += '<div class="tree-item ' + cls + '">'
@@ -82,20 +82,23 @@ function renderTree(entries, currentPath, container, pk) {
     container.innerHTML = html;
 }
 
-function toggleTreeDir(pk, path, toggleEl) {
-    var parent = toggleEl.parentElement;
+function toggleTreeDir(pk, path, el) {
+    var parent = el.classList.contains('tree-item') ? el : el.parentElement;
+    if (!parent) return;
+    var toggleEl = parent.querySelector('.tree-toggle');
     if (parent.classList.contains('tree-open')) {
         parent.classList.remove('tree-open');
         var sub = parent.querySelector('.tree-sub');
         if (sub) sub.remove();
-        toggleEl.innerHTML = svgIcon('chevron');
+        if (toggleEl) toggleEl.innerHTML = svgIcon('chevron');
         return;
     }
-    toggleEl.innerHTML = svgIcon('chevron-down');
+    if (toggleEl) toggleEl.innerHTML = svgIcon('chevron-down');
     parent.classList.add('tree-open');
     var sub = document.createElement('div');
     sub.className = 'tree-sub';
     sub.innerHTML = '<div class="tree-loader">Chargement…</div>';
+    sub.addEventListener('click', function(ev) { ev.stopPropagation(); });
     parent.appendChild(sub);
     fetch(`/repos/${pk}/tree/?path=${encodeURIComponent(path)}`)
         .then(r => r.json())
@@ -122,7 +125,8 @@ function escapeHtml(s) {
 }
 
 function escapeJs(s) {
-    return String(s).replace(/'/g,"\\'").replace(/"/g,'\\"');
+    return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'\\"')
+        .replace(/\n/g,'\\n').replace(/\r/g,'\\r');
 }
 
 (function() {

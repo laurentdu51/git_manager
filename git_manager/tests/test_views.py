@@ -112,6 +112,34 @@ class TestReposViews(TestCase):
         self.assertContains(response, '2 fichier(s) modifié(s)')
 
     @patch('git_manager.views.GitService')
+    def test_repo_tree_returns_entries(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.is_git_repo.return_value = True
+        mock_svc.list_tree.return_value = [
+            {'name': 'app.py', 'path': 'src/app.py', 'type': 'blob'},
+        ]
+        mock_git.return_value = mock_svc
+
+        response = self.client.get(
+            reverse('git_manager:repo_tree', args=[self.repo.pk]),
+            {'path': 'src'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['entries'][0]['name'], 'app.py')
+        mock_svc.list_tree.assert_called_once_with('src')
+
+    @patch('git_manager.views.GitService')
+    def test_repo_tree_rejects_non_git_directory(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.is_git_repo.return_value = False
+        mock_git.return_value = mock_svc
+
+        response = self.client.get(
+            reverse('git_manager:repo_tree', args=[self.repo.pk]))
+
+        self.assertEqual(response.status_code, 400)
+
+    @patch('git_manager.views.GitService')
     def test_repo_detail_log_counter_uses_total(self, mock_git):
         mock_svc = MagicMock()
         mock_svc.is_git_repo.return_value = True

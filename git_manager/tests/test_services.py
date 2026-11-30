@@ -72,6 +72,38 @@ class TestGitService(TestCase):
         logs = svc.get_log(5)
         self.assertIsInstance(logs, list)
 
+    def test_list_tree_lists_root_entries(self):
+        entries = GitService(self.temp_dir).list_tree('.')
+        names = {e['name'] for e in entries}
+        self.assertIn('test.txt', names)
+
+    def test_list_tree_lists_subdirectory_contents(self):
+        os.makedirs(os.path.join('src', 'nested'))
+        with open(os.path.join('src', 'app.py'), 'w') as f:
+            f.write('print("ok")\n')
+        with open(os.path.join('src', 'nested', 'deep.py'), 'w') as f:
+            f.write('print("deep")\n')
+        os.system('git add .')
+        os.system('git commit -q -m "Add src"')
+
+        entries = GitService(self.temp_dir).list_tree('src')
+        by_name = {e['name']: e for e in entries}
+
+        self.assertEqual(set(by_name), {'app.py', 'nested'})
+        self.assertEqual(by_name['app.py']['path'], 'src/app.py')
+        self.assertEqual(by_name['nested']['type'], 'tree')
+
+    def test_list_tree_accepts_trailing_slash(self):
+        os.makedirs('src')
+        with open(os.path.join('src', 'app.py'), 'w') as f:
+            f.write('print("ok")\n')
+        os.system('git add .')
+        os.system('git commit -q -m "Add src"')
+
+        entries = GitService(self.temp_dir).list_tree('src/')
+
+        self.assertEqual([e['name'] for e in entries], ['app.py'])
+
     def test_push_requires_remote_and_branch(self):
         svc = GitService(self.temp_dir)
         result = svc.push('', '')

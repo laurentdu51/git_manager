@@ -272,8 +272,16 @@ class GitService:
 
 
     def list_tree(self, path: str = '.') -> list:
-        """Liste le contenu d'un répertoire dans l'arbre Git."""
-        r = self._run(['git', 'ls-tree', 'HEAD', '-l', path])
+        """List the content of a directory in the Git tree."""
+        clean = (path or '.').strip()
+        if clean in ('', '.', './', '/'):
+            target = '.'
+            prefix = ''
+        else:
+            target = clean.strip('/') + '/'
+            prefix = target
+
+        r = self._run(['git', 'ls-tree', 'HEAD', '-l', '--', target])
         entries = []
         if r['success']:
             for line in r['stdout'].splitlines():
@@ -281,10 +289,8 @@ class GitService:
                 if len(parts) >= 5:
                     mode, obj_type, hash_, size, name = parts
                     display_name = name
-                    if path != '.' and path != '/':
-                        prefix = path.rstrip('/') + '/'
-                        if name.startswith(prefix):
-                            display_name = name[len(prefix):]
+                    if prefix and name.startswith(prefix):
+                        display_name = name[len(prefix):]
                     entries.append({
                         'mode': mode,
                         'type': obj_type,
