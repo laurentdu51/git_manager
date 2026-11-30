@@ -91,7 +91,7 @@
             {% if remotes %}
             <div class="table-wrap">
             <table class="table">
-                <thead><tr><th>Nom</th><th>URL</th><th>Branche</th><th>État</th><th>Clé</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Nom</th><th>URL</th><th>Branche</th><th>État</th><th>Auto</th><th>Clé</th><th>Actions</th></tr></thead>
                 <tbody>
                 {% for remote in remotes %}
                 <tr>
@@ -108,6 +108,11 @@
                         {% else %}
                         <span class="badge bw" title="Aucune vérification enregistrée">—</span>
                         {% endif %}
+                    </td>
+                    <td style="white-space:nowrap">
+                        {% if remote.auto_pull %}<span class="badge bs" style="font-size:.62rem" title="Pull automatique">↓ pull</span>{% endif %}
+                        {% if remote.auto_push %}<span class="badge bs" style="font-size:.62rem" title="Push automatique">↑ push</span>{% endif %}
+                        {% if not remote.auto_pull and not remote.auto_push %}<span class="muted">—</span>{% endif %}
                     </td>
                     <td>{% if remote.ssh_key %}<span class="badge bs" style="font-size:.62rem"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> {{ remote.ssh_key.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
                     <td>

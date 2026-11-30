@@ -39,6 +39,16 @@ class GitRemote(models.Model):
     ssh_key = models.ForeignKey(SshKey, on_delete=models.SET_NULL, null=True, blank=True)
     is_active = models.BooleanField(default=True)
     use_force = models.BooleanField(default=False)
+    auto_pull = models.BooleanField(
+        default=False,
+        verbose_name="Pull automatique",
+        help_text="Met à jour le dépôt local en fast-forward quand il est en retard.",
+    )
+    auto_push = models.BooleanField(
+        default=False,
+        verbose_name="Push automatique",
+        help_text="Pousse les commits locaux quand le dépôt est uniquement en avance.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

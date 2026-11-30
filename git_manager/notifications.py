@@ -19,6 +19,10 @@ def send_slack_alert(alerts):
         'behind': '#fb923c',
         'diverged': '#f87171',
         'error': '#f87171',
+        'pull_failed': '#f87171',
+        'pull_blocked': '#fbbf24',
+        'push_failed': '#f87171',
+        'push_blocked': '#fbbf24',
     }
 
     blocks = [
@@ -30,15 +34,15 @@ def send_slack_alert(alerts):
     ]
 
     for a in alerts[:10]:
+        text = (
+            f'*{a["repo"]}* → `{a["remote"]}` ({a["branch"]})\n'
+            f'Status: *{a["status"]}*  ·  ↑{a["ahead"]}  ↓{a["behind"]}'
+        )
+        if a.get('error'):
+            text += f'\n_{a["error"][:300]}_'
         blocks.append({
             'type': 'section',
-            'text': {
-                'type': 'mrkdwn',
-                'text': (
-                    f'*{a["repo"]}* → `{a["remote"]}` ({a["branch"]})\n'
-                    f'Status: *{a["status"]}*  ·  ↑{a["ahead"]}  ↓{a["behind"]}'
-                ),
-            },
+            'text': {'type': 'mrkdwn', 'text': text},
         })
 
     if len(alerts) > 10:
@@ -66,7 +70,13 @@ def send_email_alert(alerts):
 
     lines = [f'{len(alerts)} remote(s) nécessitent attention:\n']
     for a in alerts:
-        lines.append(f'  - {a["repo"]}/{a["remote"]} ({a["branch"]}): {a["status"]} (↑{a["ahead"]} ↓{a["behind"]})')
+        line = (
+            f'  - {a["repo"]}/{a["remote"]} ({a["branch"]}): '
+            f'{a["status"]} (↑{a["ahead"]} ↓{a["behind"]})'
+        )
+        if a.get('error'):
+            line += f' — {a["error"][:300]}'
+        lines.append(line)
 
     message = '\n'.join(lines)
 

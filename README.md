@@ -68,6 +68,21 @@ python manage.py sync_repos [--dry-run]
 echo "*/15 * * * * $(pwd)/scripts/check_remotes_cron.sh" | crontab -
 ```
 
+### Synchronisation automatique
+
+Chaque remote peut activer séparément, dans son formulaire d'édition :
+
+- **Pull automatique** : si le dépôt local est uniquement en retard (`behind`), `check_remotes` tente un `git pull --ff-only`.
+- **Push automatique** : si le dépôt local est uniquement en avance (`ahead`), `check_remotes` pousse les commits locaux, **sans jamais forcer**.
+
+Garde-fous appliqués avant toute action automatique :
+
+- la branche locale doit être identique à la branche cible du remote ;
+- aucune opération Git (merge/rebase) ne doit être en cours ;
+- le pull exige un arbre de travail propre (fichiers suivis) ;
+- une divergence (`ahead > 0` et `behind > 0`) n'est jamais synchronisée automatiquement : une alerte est émise ;
+- chaque opération est tracée dans `PushLog` avec `triggered_by=scheduler`.
+
 ## Tests
 
 ```bash
@@ -99,7 +114,7 @@ L'authentification API se fait via header : `Authorization: Bearer <token>`
 - **Surveillance** — Vérification périodique des remotes (ahead/behind/diverged), notifications Slack/email
 - **Logs** — Historique des actions, filtrage par statut, logs applicatifs
 - **SSH Local** — Guide de configuration pour connexion locale → relai → GitHub
-- **Backup auto** — Tag git `backup-YYYYMMDD-HHMMSS` avant chaque push
+- **Backup auto** — Tag git `backup-YYYYMMDD-HHMMSS` avant chaque push manuel
 - **Thème dark/light** — Toggle sauvegardé dans localStorage
 
 ## Kubernetes

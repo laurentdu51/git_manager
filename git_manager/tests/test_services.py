@@ -169,6 +169,55 @@ class TestAheadBehind(TestCase):
         self.assertTrue(result['success'])
         self.assertEqual(result['status'], 'ok')
 
+    def test_pull_ff_only_fast_forwards(self):
+        self._commit(self.other, 'upstream')
+        self._git(['push', '-q', 'origin', 'main'], cwd=self.other)
+
+        result = GitService(self.local).pull('origin', 'main', ff_only=True)
+
+        self.assertTrue(result['success'], result.get('stderr', ''))
+        self.assertEqual(self._status(), (0, 0, 'ok'))
+
+    def test_pull_ff_only_refuses_divergence(self):
+        self._commit(self.local, 'local')
+        self._commit(self.other, 'upstream')
+        self._git(['push', '-q', 'origin', 'main'], cwd=self.other)
+
+        result = GitService(self.local).pull('origin', 'main', ff_only=True)
+
+        self.assertFalse(result['success'])
+        self.assertEqual(self._status(), (1, 1, 'diverged'))
+
+    def test_can_auto_pull_requires_clean_worktree(self):
+        with open(os.path.join(self.local, 'initial.txt'), 'w') as f:
+            f.write('modified')
+
+        result = GitService(self.local).can_auto_pull('main')
+
+        self.assertFalse(result['ok'])
+        self.assertIn('non commit', result['reason'])
+
+    def test_can_auto_pull_requires_current_branch(self):
+        result = GitService(self.local).can_auto_pull('develop')
+
+        self.assertFalse(result['ok'])
+        self.assertIn('différente', result['reason'])
+
+    def test_can_auto_pull_allows_clean_tree(self):
+        result = GitService(self.local).can_auto_pull('main')
+
+        self.assertTrue(result['ok'], result['reason'])
+
+    def test_can_auto_push_allows_current_branch(self):
+        result = GitService(self.local).can_auto_push('main')
+
+        self.assertTrue(result['ok'], result['reason'])
+
+    def test_can_auto_push_rejects_other_branch(self):
+        result = GitService(self.local).can_auto_push('develop')
+
+        self.assertFalse(result['ok'])
+
 
 class TestInitRepo(TestCase):
     def setUp(self):

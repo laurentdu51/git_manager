@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
@@ -266,9 +267,15 @@ def add_remote(request):
     url = request.POST.get('url', '').strip()
     branch = request.POST.get('branch', 'main').strip()
     use_force = request.POST.get('use_force') == 'on'
+    auto_pull = request.POST.get('auto_pull') == 'on'
+    auto_push = request.POST.get('auto_push') == 'on'
     ssh_key_id = request.POST.get('ssh_key_id') or None
 
-    form = GitRemoteForm({'name': name, 'url': url, 'branch': branch, 'use_force': use_force, 'ssh_key_id': ssh_key_id})
+    form = GitRemoteForm({
+        'name': name, 'url': url, 'branch': branch, 'use_force': use_force,
+        'auto_pull': auto_pull, 'auto_push': auto_push,
+        'ssh_key_id': ssh_key_id,
+    })
     if not form.is_valid():
         for field, errors in form.errors.items():
             for error in errors:
@@ -288,7 +295,11 @@ def add_remote(request):
 
     GitRemote.objects.update_or_create(
         repo=repo, name=name,
-        defaults={'url': url, 'branch': branch, 'use_force': use_force, 'is_active': True, 'ssh_key': ssh_key}
+        defaults={
+            'url': url, 'branch': branch, 'use_force': use_force,
+            'auto_pull': auto_pull, 'auto_push': auto_push,
+            'is_active': True, 'ssh_key': ssh_key,
+        }
     )
     logger.info(f"Remote added: {repo.name} → {name}")
     messages.success(request, f'✅ Remote "{name}" ajouté à "{repo.name}".')
@@ -296,11 +307,21 @@ def add_remote(request):
 
 
 def edit_remote(request, pk):
+    from .forms import validate_branch_name
+
     remote = get_object_or_404(GitRemote, pk=pk)
     if request.method == 'POST':
+        branch = request.POST.get('branch', remote.branch).strip()
+        try:
+            validate_branch_name(branch)
+        except ValidationError as e:
+            messages.error(request, e.messages[0])
+            return redirect('git_manager:edit_remote', pk=remote.pk)
         remote.url = request.POST.get('url', remote.url).strip()
-        remote.branch = request.POST.get('branch', remote.branch).strip()
+        remote.branch = branch
         remote.use_force = request.POST.get('use_force') == 'on'
+        remote.auto_pull = request.POST.get('auto_pull') == 'on'
+        remote.auto_push = request.POST.get('auto_push') == 'on'
         ssh_key_id = request.POST.get('ssh_key_id') or None
         remote.ssh_key = SshKey.objects.filter(pk=ssh_key_id).first() if ssh_key_id else None
         remote.save()

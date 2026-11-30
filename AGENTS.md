@@ -40,7 +40,7 @@ python manage.py test --verbosity=2
 # Run a specific test file
 python manage.py test git_manager.tests.test_services --verbosity=2
 
-# Check remote status
+# Check remote status (+ optional auto pull/push per remote)
 python manage.py check_remotes [--verbose] [--alerts-only]
 
 # Sync repos from /repos folder
@@ -75,7 +75,7 @@ docker compose exec web bash
 ## Models
 - **SshKey**: name (unique), key_path, public_key, fingerprint, created_at
 - **GitRepo**: name (unique), path, description, is_active, created_at
-- **GitRemote**: repo (FK), name, url, branch, ssh_key (FK SET_NULL), is_active, use_force, created_at, updated_at
+- **GitRemote**: repo (FK), name, url, branch, ssh_key (FK SET_NULL), is_active, use_force, auto_pull, auto_push, created_at, updated_at
 - **PushLog**: repo/remote (FK SET_NULL), action (push/pull/fetch/test/check), status (success/error/pending), triggered_by (manual/scheduler/webhook/api), commit_hash, commit_message, output, error_output, created_at
 - **RemoteMonitor**: remote (OneToOne), status (ok/error/ahead/behind/diverged/unknown), ssh_reachable, commits_ahead, commits_behind, last_check, last_error, check_duration_ms
 

@@ -92,8 +92,14 @@ class GitService:
     def remove_remote(self, name: str) -> dict:
         return self._run(['git', 'remote', 'remove', name])
 
-    def pull(self, remote: str, branch: str = None) -> dict:
-        """Pull les changements depuis un remote."""
+    def pull(self, remote: str, branch: str = None,
+             ff_only: bool = False) -> dict:
+        """Pull les changements depuis un remote.
+
+        Avec ``ff_only``, le pull échoue au lieu de créer un merge dès que
+        l'avance rapide n'est pas possible. C'est le mode utilisé par la
+        synchronisation automatique.
+        """
         if not remote:
             return {'success': False, 'stdout': '', 'stderr': 'Remote is required'}
 
@@ -106,10 +112,14 @@ class GitService:
         self._run(['git', 'config', 'pull.rebase', 'false'])
         self._run(['git', 'merge', '--abort'])  # Nettoie un éventuel merge précédent
 
-        cmd = ['git', 'pull', remote, target_branch]
-        logger.info(f"Pull {remote}/{target_branch}")
+        cmd = ['git', 'pull']
+        if ff_only:
+            cmd.append('--ff-only')
+        cmd.extend([remote, target_branch])
+        logger.info(f"Pull {remote}/{target_branch} (ff_only={ff_only})")
         result = self._run(cmd)
-        if not result['success'] and 'unrelated histories' in result['stderr']:
+        if (not ff_only and not result['success']
+                and 'unrelated histories' in result['stderr']):
             cmd.append('--allow-unrelated-histories')
             logger.info(f"Pull retry with --allow-unrelated-histories: {remote}/{target_branch}")
             result = self._run(cmd)
@@ -118,6 +128,55 @@ class GitService:
         else:
             logger.error(f"Pull FAIL: {remote}/{target_branch} — {result['stderr']}")
         return result
+
+    def _git_path_exists(self, name: str) -> bool:
+        r = self._run(['git', 'rev-parse', '--git-path', name])
+        if not r['success'] or not r['stdout']:
+            return False
+        path = Path(r['stdout'])
+        if not path.is_absolute():
+            path = self.repo_path / path
+        return path.exists()
+
+    def _operation_in_progress(self) -> str:
+        for marker, label in (
+            ('MERGE_HEAD', 'merge'),
+            ('rebase-merge', 'rebase'),
+            ('rebase-apply', 'rebase'),
+        ):
+            if self._git_path_exists(marker):
+                return label
+        return ''
+
+    def _auto_guard(self, branch: str) -> dict:
+        current = self.get_current_branch()
+        if current == 'unknown':
+            return {'ok': False, 'reason': 'Impossible de déterminer la branche courante'}
+        if current != branch:
+            return {
+                'ok': False,
+                'reason': f'Branche locale « {current} » différente de « {branch} »',
+            }
+        operation = self._operation_in_progress()
+        if operation:
+            return {'ok': False, 'reason': f'Une opération {operation} est en cours'}
+        return {'ok': True, 'reason': ''}
+
+    def can_auto_pull(self, branch: str) -> dict:
+        """Vérifie que le dépôt peut être mis à jour sans risque."""
+        guard = self._auto_guard(branch)
+        if not guard['ok']:
+            return guard
+        status = self._run(['git', 'status', '--porcelain', '--untracked-files=no'])
+        if not status['success']:
+            return {'ok': False, 'reason': status['stderr'] or 'git status a échoué'}
+        if status['stdout'].strip():
+            return {'ok': False, 'reason': 'Le dépôt contient des modifications non commitées'}
+        return {'ok': True, 'reason': ''}
+
+    def can_auto_push(self, branch: str) -> dict:
+        """Vérifie que le dépôt peut être poussé sans risque."""
+        return self._auto_guard(branch)
 
     def push(self, remote: str, branch: str, force: bool = False) -> dict:
         if not remote or not branch:

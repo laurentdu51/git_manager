@@ -89,6 +89,27 @@ class TestGitRemoteForm(TestCase):
         })
         self.assertTrue(form.is_valid())
 
+    def test_auto_sync_flags_are_optional(self):
+        form = GitRemoteForm({
+            'name': 'origin',
+            'url': 'https://github.com/user/repo.git',
+            'branch': 'main',
+            'auto_pull': True,
+            'auto_push': True,
+        })
+        self.assertTrue(form.is_valid())
+        self.assertTrue(form.cleaned_data['auto_pull'])
+        self.assertTrue(form.cleaned_data['auto_push'])
+
+    def test_invalid_branch_name(self):
+        form = GitRemoteForm({
+            'name': 'origin',
+            'url': 'https://github.com/user/repo.git',
+            'branch': '--upload-pack=evil',
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('branch', form.errors)
+
     def test_invalid_remote_name(self):
         form = GitRemoteForm({
             'name': 'invalid@name',

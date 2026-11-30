@@ -28,6 +28,8 @@
                     {% if not key_exists %}<p class="muted" style="margin-top:3px"><svg class="icon" aria-hidden="true"><use href="#i-warn"></use></svg> <a href="{% url 'git_manager:ssh' %}" style="color:var(--accent2)">Créer une clé →</a></p>{% endif %}
                 </div>
                 <div class="fg"><label class="fc"><input type="checkbox" name="use_force"> --force-with-lease</label></div>
+                <div class="fg"><label class="fc"><input type="checkbox" name="auto_pull"> Pull automatique (fast-forward)</label></div>
+                <div class="fg"><label class="fc"><input type="checkbox" name="auto_push"> Push automatique (sans force)</label></div>
                 <button type="submit" class="btn btn-p"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Ajouter</button>
             </div>
         </div>
@@ -39,7 +41,7 @@
     <div class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-repo"></use></svg> {{ repo.name }} <span class="hash" style="font-size:.7rem;margin-left:5px">{{ repo.path }}</span></div>
     <div class="table-wrap">
     <table class="table">
-        <thead><tr><th>Remote</th><th>URL</th><th>Branche</th><th>Clé SSH</th><th>Force</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Remote</th><th>URL</th><th>Branche</th><th>Clé SSH</th><th>Force</th><th>Auto</th><th>Actions</th></tr></thead>
         <tbody>
         {% for remote in repo.remotes.all %}
         <tr>
@@ -48,6 +50,11 @@
             <td><span style="color:var(--accent)">{{ remote.branch }}</span></td>
             <td>{% if remote.ssh_key %}<span class="badge bs"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> {{ remote.ssh_key.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
             <td>{% if remote.use_force %}<span class="badge bw">oui</span>{% else %}—{% endif %}</td>
+            <td>
+                {% if remote.auto_pull %}<span class="badge bs" title="Pull automatique">↓ pull</span>{% endif %}
+                {% if remote.auto_push %}<span class="badge bs" title="Push automatique">↑ push</span>{% endif %}
+                {% if not remote.auto_pull and not remote.auto_push %}<span class="muted">—</span>{% endif %}
+            </td>
             <td>
                 <div style="display:flex;gap:5px;flex-wrap:wrap">
                     <button onclick="testRemote({{ remote.pk }})" class="btn btn-s" id="tb-{{ remote.pk }}" style="padding:3px 8px"><svg class="icon" aria-hidden="true"><use href="#i-test"></use></svg> Test</button>

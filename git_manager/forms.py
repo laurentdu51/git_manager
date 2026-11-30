@@ -26,6 +26,18 @@ def validate_remote_name(value):
         raise ValidationError('Le nom ne peut contenir que des lettres, chiffres, tirets et underscores.')
 
 
+def validate_branch_name(value):
+    if not value:
+        return
+    if (value.startswith('-') or value.startswith('/')
+            or value.endswith('/') or '..' in value):
+        raise ValidationError('Nom de branche invalide.')
+    if not re.match(r'^[a-zA-Z0-9._/-]+$', value):
+        raise ValidationError(
+            'La branche ne peut contenir que des lettres, chiffres, '
+            'points, tirets, underscores et slashes.')
+
+
 def validate_git_url(value):
     if not value:
         raise ValidationError('L\'URL est obligatoire.')
@@ -121,6 +133,9 @@ class CloneRepoForm(forms.Form):
 class GitRemoteForm(forms.Form):
     name = forms.CharField(max_length=100, validators=[validate_remote_name])
     url = forms.CharField(max_length=500, validators=[validate_git_url])
-    branch = forms.CharField(max_length=100, required=False)
+    branch = forms.CharField(
+        max_length=100, required=False, validators=[validate_branch_name])
     use_force = forms.BooleanField(required=False)
+    auto_pull = forms.BooleanField(required=False)
+    auto_push = forms.BooleanField(required=False)
     ssh_key_id = forms.IntegerField(required=False)

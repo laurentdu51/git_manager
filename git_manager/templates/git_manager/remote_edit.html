@@ -19,6 +19,9 @@
             </select>
         </div>
         <div class="fg"><label class="fc"><input type="checkbox" name="use_force" {% if remote.use_force %}checked{% endif %}> --force-with-lease</label></div>
+        <div class="fg"><label class="fc"><input type="checkbox" name="auto_pull" {% if remote.auto_pull %}checked{% endif %}> Pull automatique (fast-forward)</label></div>
+        <div class="fg"><label class="fc"><input type="checkbox" name="auto_push" {% if remote.auto_push %}checked{% endif %}> Push automatique (sans force)</label></div>
+        <div class="muted" style="font-size:.72rem;margin-bottom:4px">Les automatismes ne s'exécutent que si la branche locale correspond à la branche cible et qu'aucune opération Git n'est en cours.</div>
         <div style="display:flex;gap:9px;margin-top:5px">
             <button type="submit" class="btn btn-p"><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg> Sauvegarder</button>
             <a href="{% url 'git_manager:remotes' %}" class="btn btn-s">Annuler</a>

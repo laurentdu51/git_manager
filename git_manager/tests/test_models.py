@@ -35,6 +35,8 @@ class TestGitRemoteModel(TestCase):
         )
         self.assertEqual(str(remote), 'test → origin')
         self.assertEqual(remote.branch, 'main')
+        self.assertFalse(remote.auto_pull)
+        self.assertFalse(remote.auto_push)
 
     def test_unique_together(self):
         GitRemote.objects.create(repo=self.repo, name='origin', url='https://github.com/user/repo.git')

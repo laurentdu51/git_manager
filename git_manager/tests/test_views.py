@@ -353,6 +353,47 @@ class TestRemotesViews(TestCase):
         self.assertTrue(GitRemote.objects.filter(name='backup').exists())
 
     @patch('git_manager.views.GitService')
+    def test_add_remote_with_auto_sync(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.add_remote.return_value = {'success': True}
+        mock_git.return_value = mock_svc
+
+        self.client.post(reverse('git_manager:add_remote'), {
+            'repo_id': self.repo.pk, 'name': 'auto',
+            'url': 'https://github.com/other/repo.git', 'branch': 'main',
+            'auto_pull': 'on', 'auto_push': 'on',
+        })
+
+        remote = GitRemote.objects.get(name='auto')
+        self.assertTrue(remote.auto_pull)
+        self.assertTrue(remote.auto_push)
+
+    @patch('git_manager.views.GitService')
+    def test_edit_remote_updates_auto_sync(self, mock_git):
+        mock_svc = MagicMock()
+        mock_svc.add_remote.return_value = {'success': True}
+        mock_git.return_value = mock_svc
+
+        self.client.post(reverse('git_manager:edit_remote', args=[self.remote.pk]), {
+            'url': self.remote.url, 'branch': 'main',
+            'auto_pull': 'on', 'auto_push': 'on',
+        })
+
+        self.remote.refresh_from_db()
+        self.assertTrue(self.remote.auto_pull)
+        self.assertTrue(self.remote.auto_push)
+
+    @patch('git_manager.views.GitService')
+    def test_edit_remote_rejects_invalid_branch(self, mock_git):
+        self.client.post(reverse('git_manager:edit_remote', args=[self.remote.pk]), {
+            'url': self.remote.url, 'branch': '--upload-pack=evil',
+        })
+
+        self.remote.refresh_from_db()
+        self.assertEqual(self.remote.branch, 'main')
+        mock_git.assert_not_called()
+
+    @patch('git_manager.views.GitService')
     def test_delete_remote(self, mock_git):
         mock_svc = MagicMock()
         mock_svc.remove_remote.return_value = {'success': True}
